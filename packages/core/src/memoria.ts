@@ -122,12 +122,14 @@ const POR_ETAPA: Record<"plano" | "capa" | "carrossel", Categoria[]> = {
 
 /** Texto das regras ligadas para a etapa, antes do prompt do Claude. Vazio se não há regra aplicável. */
 export function instrucoesDeMemoria(etapa: "plano" | "capa" | "carrossel", raiz = process.cwd()): string {
-  const regras = lerMemoria(raiz).regras.filter((r) => r.ativa && POR_ETAPA[etapa].includes(r.categoria)).slice(0, 40);
+  const regras = lerMemoria(raiz).regras.filter((r) => r.ativa && POR_ETAPA[etapa].includes(r.categoria)).slice(-40); // as mais recentes
   if (!regras.length) return "";
-  return `## Memória do editor: preferências desta pessoa
-Foram escritas por ela ou aprendidas dos episódios anteriores e aceitas por ela. Siga quando o roteiro e a fala permitirem. As regras da tarefa vencem em caso de conflito, e nunca invente falas, textos ou dados.
-${regras.map((r) => `- (${r.categoria}) ${r.texto}`).join("\n")}
-
+  const lista = (rs: Regra[]) => rs.map((r) => `- (${r.categoria}) ${r.texto}`).join("\n");
+  const daReferencia = regras.filter((r) => r.episodio?.startsWith("ref:"));
+  const daPessoa = regras.filter((r) => !r.episodio?.startsWith("ref:"));
+  return `## Memória do editor
+Siga quando o roteiro e a fala permitirem. As regras da tarefa vencem em caso de conflito, e nunca invente falas, textos ou dados.
+${daPessoa.length ? `\n### Preferências desta pessoa (vencem as referências)\n${lista(daPessoa)}\n` : ""}${daReferencia.length ? `\n### Aprendido com vídeos de referência\n${lista(daReferencia)}\n` : ""}
 ---
 
 `;

@@ -18,7 +18,8 @@
     "./estilo-visual-meta": "./src/estilo-visual-meta.ts",
     "./videomaker-meta": "./src/videomaker-meta.ts",
     "./roteirista-meta": "./src/roteirista-meta.ts",
-    "./estilos-prontos-meta": "./src/estilos-prontos-meta.ts"
+    "./estilos-prontos-meta": "./src/estilos-prontos-meta.ts",
+    "./tipografia-meta": "./src/tipografia-meta.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

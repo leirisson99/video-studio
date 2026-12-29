@@ -6,10 +6,11 @@ import type { PerfilEstilo } from "@videos-studio/core";
 import { resumoDoVisual } from "@videos-studio/core/estilo-visual-meta";
 import { EFEITOS_PADRAO } from "@videos-studio/core/efeitos-meta";
 import { ESTILOS_PRONTOS } from "@videos-studio/core/estilos-prontos-meta";
+import { GuiaDetalhado } from "./GuiaDetalhado";
 import { PreviaDoEstilo } from "./PreviaDoEstilo";
 import { adicionarEstiloProntoAction, copiarEstiloAction, gerarVisualAction, ativarEstiloAction, excluirEstiloAction, sugerirEfeitosAction } from "@/app/actions-estilos";
 
-export function Estilos({ perfis, videos, abaInicial = "meus" }: { perfis: PerfilEstilo[]; videos: { caminho: string; nome: string }[]; abaInicial?: "meus" | "galeria" }) {
+export function Estilos({ perfis, guias, videos, abaInicial = "meus" }: { perfis: PerfilEstilo[]; guias: Record<string, string | undefined>; videos: { caminho: string; nome: string }[]; abaInicial?: "meus" | "galeria" }) {
   const [aba, setAba] = useState<"meus" | "galeria">(abaInicial);
   const aba_ = (id: "meus" | "galeria", rotulo: string) => (
     <button type="button" onClick={() => setAba(id)} aria-pressed={aba === id} className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${aba === id ? "border-destaque bg-destaque/15 text-destaque" : "border-borda text-zinc-400 hover:text-zinc-200"}`}>{rotulo}</button>
@@ -24,7 +25,7 @@ export function Estilos({ perfis, videos, abaInicial = "meus" }: { perfis: Perfi
           <Novo videos={videos} />
           <div className="space-y-3">
             {perfis.map((p) => (
-              <Cartao key={p.id} p={p} />
+              <Cartao key={p.id} p={p} guia={guias[p.id]} />
             ))}
             {perfis.length === 0 && <p className="text-sm text-zinc-500">Nenhum estilo ainda. Copie o de um vídeo acima ou adicione um da <button type="button" onClick={() => setAba("galeria")} className="text-destaque underline">galeria de estilos prontos</button>. Sem estilo ativo, o plano de cortes segue só as regras padrão.</p>}
           </div>
@@ -184,7 +185,7 @@ function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function Cartao({ p }: { p: PerfilEstilo }) {
+function Cartao({ p, guia }: { p: PerfilEstilo; guia?: string }) {
   const m = p.medidas;
   const [erro, setErro] = useState("");
   const [info, setInfo] = useState<string | null>(null);
@@ -245,6 +246,7 @@ function Cartao({ p }: { p: PerfilEstilo }) {
           </>
         ) : <p className="mt-2 text-xs text-zinc-500">Ao criar um episódio com este estilo, o visual (legendas, texto da tela, destaque e efeitos) é gerado automaticamente. Você pode gerar agora para conferir antes. Custa alguns centavos.</p>}
       </div>
+      {!p.pronto && <GuiaDetalhado id={p.id} guia={guia} />}
       <p className="mt-2 text-xs text-zinc-600">Trocas de plano são uma estimativa pelo ffmpeg: efeitos suaves ou movimento forte na tela podem contar a mais ou a menos.</p>
       {erro && <p className="mt-2 text-sm text-red-400">{erro}</p>}
       {info && <p className="mt-2 text-sm text-emerald-400">{info}</p>}

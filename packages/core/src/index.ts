@@ -50,3 +50,7 @@ export * from "./sugerir-efeitos.js";
 export * from "./recorte.js";
 export * from "./calendario.js";
 export * from "./conexoes.js";
+export * from "./tipografia-meta.js";
+export * from "./tipografia.js";
+export * from "./guia-detalhado.js";
+export * from "./aprendizado.js";

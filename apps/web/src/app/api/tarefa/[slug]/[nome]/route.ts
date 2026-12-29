@@ -4,7 +4,7 @@ import { paths } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
-const NOMES = ["aplicar-edicoes", "aplicar-sons", "recortar-pessoa", "novo-episodio", "aplicar-formato"];
+const NOMES = ["aplicar-edicoes", "aplicar-sons", "recortar-pessoa", "novo-episodio", "aplicar-formato", "tipografia"];
 
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string; nome: string }> }) {
   const { slug, nome } = await params;

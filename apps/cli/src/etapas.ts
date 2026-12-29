@@ -6,7 +6,7 @@ import {
   alinhar, cuesParaMisturar, misturarSons, resumoDosSons, instrucoesDeSkills, instrucoesDeEstilo, instrucoesDoBriefing, instrucoesDeMemoria, guardarPlanoOriginal, candidatosDaCapa, escolherFrameDaCapa, escreverProjetoCapa, extrairFrame, htmlCapa, montarGrade, sondar, temColchetes,
   cortarVideo, escreverProjeto, recorteValido, recortarPessoa, rostoDoRecorte, efeitosDeRender, estiloDoEpisodio, efeitosDoEpisodio, medirRostosNasTrocas, prepararBroll, lerBrollGuardado, montarCartoes, quadroDoEpisodio, layoutsDoEpisodio, telasDoBruto, deslocamentosDeTela, cortarTela, VERSAO_HYPERFRAMES, gerarLegendas, gerarRelatorio, legendasParaSrt, montarTimeline,
   listarBrutos, lerEpisodio, lerPerfil, montarPlano, parseRoteiro, planoAprovado, planoParaMarkdown, TranscricaoSchema,
-  vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
+  aprenderAposEpisodio, lerTipografia, renderizarTipografia, vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
 } from "@videos-studio/core";
 
 /** Palavras por vez vêm da configuração (mínimo 2, ou 1 quando a pessoa pede uma por vez). */
@@ -221,26 +221,51 @@ export function aplicarSons(slug: string, video: string): number {
   return cues.length;
 }
 
-export function renderizar(slug: string, opts: { rascunho: boolean }) {
+export async function renderizar(slug: string, opts: { rascunho: boolean }) {
   const ep = lerEpisodio(slug);
   const dir = workspacePaths().episodio(slug);
   const projeto = join(dir, "projeto");
+  const tipografia = lerTipografia(slug).montagem === "tipografia";
   if (!existsSync(join(projeto, "index.html"))) throw new Error("Sem projeto. Rode `videos projeto` antes.");
   if (!opts.rascunho && !planoAprovado(ep)) {
     throw new Error("O render final exige o plano aprovado. Revise a prévia e rode `videos aprovar`.");
   }
   const saida = join(dir, opts.rascunho ? `${slug}-previa.mp4` : `${slug}-final.mp4`);
   console.log(`Renderizando (${opts.rascunho ? "rascunho" : "qualidade final"})…`);
-  const r = spawnSync("npx", ["--yes", `hyperframes@${VERSAO_HYPERFRAMES}`, "render", "--quality", opts.rascunho ? "draft" : "delivery", "-o", saida], {
-    cwd: projeto,
-    stdio: "inherit",
-  });
-  if (r.status !== 0) throw new Error("O render falhou. Rode `npx hyperframes doctor` dentro do projeto.");
+  if (tipografia) {
+    if (quadroDoEpisodio(slug).largura > quadroDoEpisodio(slug).altura) throw new Error("A tipografia mista só existe em retrato. Mude o formato do episódio ou volte à montagem padrão.");
+    await renderizarTipografia(slug, saida);
+  } else {
+    const r = spawnSync("npx", ["--yes", `hyperframes@${VERSAO_HYPERFRAMES}`, "render", "--quality", opts.rascunho ? "draft" : "delivery", "-o", saida], {
+      cwd: projeto,
+      stdio: "inherit",
+    });
+    if (r.status !== 0) throw new Error("O render falhou. Rode `npx hyperframes doctor` dentro do projeto.");
+  }
   rmSync(saida.replace(/\.mp4$/, "-sem-efeitos.mp4"), { force: true }); // render novo: a cópia limpa antiga não vale mais
   aplicarSons(slug, saida);
   ep.etapas[opts.rascunho ? "previa" : "render"] = "concluida";
   salvarEpisodio(ep);
+  if (!opts.rascunho) {
+    // o episódio fechou: confere a fala e guarda o que aprendeu com ele
+    await conferirFala(slug, saida);
+    const novas = await aprenderAposEpisodio(slug);
+    if (novas.length) console.log(`  Aprendi neste episódio:\n${novas.map((r) => `   - ${r}`).join("\n")}`);
+  }
   console.log(`Salvo em ${saida}`);
+}
+
+/** Transcreve o vídeo pronto: repetições que a primeira transcrição não mostrou aparecem aqui. */
+async function conferirFala(slug: string, video: string) {
+  try {
+    console.log("Conferindo a fala do vídeo pronto…");
+    const t = await transcreverArquivo(video, { modelo: lerEpisodio(slug).execucao.transcricao?.modelo, idioma: (lerPerfil()?.idioma ?? "pt-BR").split("-")[0] });
+    const destino = join(workspacePaths().episodio(slug), "conferencia.txt");
+    writeFileSync(destino, t.palavras.map((p) => p.palavra).join(" ") + "\n");
+    console.log(`  Leia ${destino} e procure frases repetidas.`);
+  } catch (e) {
+    console.warn(`  ⚠ Não consegui conferir a fala: ${e instanceof Error ? e.message : e}`);
+  }
 }
 
 export async function capa(slug: string, opts: { tempo?: string | number }) {

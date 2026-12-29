@@ -346,8 +346,41 @@ program
   .command("renderizar <slug>")
   .description("Renderiza o projeto: --rascunho é a prévia em baixa qualidade; o final exige o plano aprovado")
   .option("--rascunho", "prévia rápida em baixa qualidade", false)
-  .action((slug, opts) => {
-    renderizar(slug, opts);
+  .action(async (slug, opts) => {
+    await renderizar(slug, opts);
+  });
+
+program
+  .command("montagem <slug> [modo]")
+  .description('Escolhe como o episódio é montado: "padrao" ou "tipografia" (blocos de texto com palavra-chave gigante)')
+  .option("--fundo <cor>", 'troca o fundo por uma cor (#b5592b) ou "original"')
+  .action(async (slug, modo, o) => {
+    const { salvarTipografia, lerTipografia, lerEpisodio } = await import("@videos-studio/core");
+    lerEpisodio(slug);
+    const t = modo || o.fundo ? salvarTipografia(slug, { ...(modo ? { montagem: modo } : {}), ...(o.fundo ? { fundo: o.fundo } : {}) }) : lerTipografia(slug);
+    console.log(`Montagem: ${t.montagem} · fundo: ${t.fundo}. Para aplicar: pnpm videos renderizar ${slug} --rascunho`);
+  });
+
+program
+  .command("feedback <slug> <texto>")
+  .description("Ensina o editor: o que melhorar vira regra na Memória e ajuste do render, para este e os próximos vídeos")
+  .action(async (slug, texto) => {
+    const { registrarFeedback, salvarTipografia, lerTipografia } = await import("@videos-studio/core");
+    const a = await registrarFeedback(slug, texto);
+    if (a.regras.length && lerTipografia(slug).montagem === "tipografia") salvarTipografia(slug, { cortes: undefined }); // refaz os textos com as regras novas
+    console.log(`Regras novas: ${a.regras.length ? "\n - " + a.regras.join("\n - ") : "nenhuma"}`);
+    if (a.desativadas.length) console.log(`Desligadas:\n - ${a.desativadas.join("\n - ")}`);
+    console.log(`Ajustes do render: ${JSON.stringify(a.ajustes)}`);
+    if (a.naoAtendido) console.log(`Não consigo atender sozinho: ${a.naoAtendido}`);
+  });
+
+program
+  .command("blocos <slug>")
+  .description("Tipografia mista: pede ao Claude a divisão da fala em blocos de texto (de novo, se já existir)")
+  .action(async (slug) => {
+    const { gerarBlocos } = await import("@videos-studio/core");
+    const t = await gerarBlocos(slug);
+    console.log(`${t.blocos.length} blocos de texto.`);
   });
 
 program
@@ -515,6 +548,12 @@ est.command("visual <id>").option("--refazer", "gera de novo, mesmo se já exist
   const linhas = resumoDoVisual(visual, nome);
   console.log(linhas.length ? linhas.map((l) => `• ${l}`).join("\n") : "O estilo não pede mudanças visuais: valem as suas Configurações.");
   for (const m of visual.motivos) console.log(`  por quê: ${m}`);
+});
+est.command("aprender <id>").description("Estuda a referência: guia detalhado, receita visual e lições para a Memória (usa o Claude)").action(async (id: string) => {
+  const { criarGuiaDetalhado, receitaDoEstilo, lerMemoria } = await import("@videos-studio/core");
+  await criarGuiaDetalhado(id);
+  console.log(`Receita visual: ${JSON.stringify(receitaDoEstilo(id))}`);
+  for (const r of lerMemoria().regras.filter((r) => r.episodio === `ref:${id}`)) console.log(`  - ${r.texto}`);
 });
 est.command("ativar <id>").description("Ativa o estilo (só um por vez)").action((id: string) => {
   ativarEstilo(id);

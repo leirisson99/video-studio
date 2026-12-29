@@ -109,3 +109,27 @@ Liga o sistema ao Claude Code (plugin com `/videos-studio:abrir`, `:status`, `:e
 - **Gravação de tela junto com a câmera:** ponha o arquivo na mesma pasta dos takes com "tela" (ou "screen") no nome, por exemplo `take1.mp4` e `take1-tela.mp4`. Ela é cortada nos mesmos trechos da câmera e, nos blocos com layout lado a lado, vira o conteúdo do bloco inteiro (no lugar do B-roll). Os arquivos de tela não são tratados como takes e o `bruto/` nunca é alterado.
   - As duas gravações devem começar juntas. Se a tela começou depois, informe em `saida/<episodio>/tela.json`: `{ "deslocamentos": { "take1.mp4": 0.4 } }` (segundos, positivo = a tela começou depois da câmera).
   - A gravação de tela não passa pelo desfoque automático de dados sensíveis: confira antes de publicar. O sistema avisa disso a cada montagem.
+
+## Tipografia mista
+
+Segunda forma de montar um episódio: blocos de texto com tamanhos misturados e uma palavra-chave gigante, que
+entram e saem com borrão, podendo passar por trás da pessoa; opcionalmente o fundo é trocado por uma cor.
+
+```bash
+bash scripts/tipografia/instalar.sh                      # uma vez: dependências, fonte Inter e modelo (GPL-3.0)
+pnpm videos montagem <slug> tipografia --fundo original  # ou uma cor, ex.: #b5592b
+pnpm videos renderizar <slug> --rascunho
+```
+
+Na interface: aba Formato do episódio, em **Montagem**. Em Estilos, **Gerar guia detalhado** descreve a
+referência a partir dos quadros. Só existe em retrato; o render usa a CPU e leva minutos.
+
+## O editor aprende
+
+- **Referências (a fonte principal):** copiar um estilo, ou `pnpm videos estilo aprender <id>`, gera o guia, uma
+  receita visual (cores, tamanho e posição do texto) usada no render e lições que entram na Memória.
+- **Feedback:** na aba Formato do episódio, ou `pnpm videos feedback <slug> "o texto ficou pequeno"`. Vira regra na
+  Memória (ligada) e, quando é visual, ajuste do render em `workspace/memoria/tipografia-ajustes.json`.
+- **Fim de cada episódio** (render final): aprende com os cortes que você ajustou e com frases repetidas
+  detectadas no vídeo pronto. As regras entram ligadas; veja, edite ou desligue em **Memória**.
+- O diário fica em `workspace/memoria/aprendizado.jsonl`.

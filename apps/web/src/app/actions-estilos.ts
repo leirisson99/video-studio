@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { adicionarEstiloPronto, baixarReferenciaDeLink, ehLinkDeVideo, workspacePaths, gerarVisualDoEstilo, sugerirEfeitosDoEstilo, ativarEstilo, criarEstiloDeReferencia, excluirEstilo, resolverItem } from "@videos-studio/core";
+import { criarGuiaDetalhado, adicionarEstiloPronto, baixarReferenciaDeLink, ehLinkDeVideo, workspacePaths, gerarVisualDoEstilo, sugerirEfeitosDoEstilo, ativarEstilo, criarEstiloDeReferencia, excluirEstilo, resolverItem } from "@videos-studio/core";
 import { RAIZ } from "@/lib/workspace";
 
 type R = { erro?: string; aviso?: string };
@@ -76,6 +76,8 @@ export async function copiarEstiloAction(origem: string, nome: string, completo:
     if (completo) {
       if (!p.descricao) aviso = "Medi o vídeo, mas o Claude não conseguiu descrevê-lo. Ficaram só as medidas.";
       else {
+        // estuda a referência: guia, receita visual e lições para a Memória
+        try { await criarGuiaDetalhado(p.id, RAIZ); } catch { aviso = "Estilo copiado, mas não consegui estudar a referência agora. Use “Gerar guia detalhado” no cartão do estilo."; }
         try { await gerarVisualDoEstilo(p.id, RAIZ); } catch { aviso = "Estilo copiado, mas não consegui gerar o visual agora. Ele é gerado quando você usar o estilo em um episódio."; }
       }
     }

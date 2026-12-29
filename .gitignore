@@ -12,3 +12,6 @@ workspace/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# modelos baixados (tipografia mista)
+modelos/

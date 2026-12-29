@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { notFound } from "next/navigation";
-import { avisosDoPlano, efeitosDeRender, estadoDoHistorico, efeitosDoEpisodio, recorteValido, resumoDoFormato, lerEpisodio, lerSons, planoAprovado, rotuloDaFonte, SONS_GERADOS } from "@videos-studio/core";
+import { avisosDoPlano, efeitosDeRender, estadoDoHistorico, efeitosDoEpisodio, recorteValido, resumoDoFormato, lerEpisodio, lerSons, lerTipografia, planoAprovado, rotuloDaFonte, SONS_GERADOS } from "@videos-studio/core";
 import { AplicarEdicoes } from "@/components/AplicarEdicoes";
 import { Aprovacao } from "@/components/Aprovacao";
 import { BotaoRender } from "@/components/BotaoRender";
 import { Estudio, type Midia } from "@/components/Estudio";
 import { Etapas } from "@/components/Etapas";
 import { FormatoDoVideo } from "@/components/episodio/FormatoDoVideo";
+import { Montagem } from "@/components/episodio/Montagem";
 import { Videomaker } from "@/components/episodio/Videomaker";
 import { PlanoBloco } from "@/components/PlanoBloco";
 import type { DadosSons } from "@/components/editor/tiposSom";
@@ -72,7 +73,7 @@ export default async function Pagina({ params }: { params: Promise<{ slug: strin
       onda={v ? `/api/faixa/${slug}/onda?v=${v}` : undefined}
       sons={sons}
       camadas={<PainelCamadas slug={slug} estado={estadoRecorte} textoAtras={textoAtras} temProjeto={ep.etapas.projeto === "concluida"} />}
-      formato={<FormatoDoVideo slug={slug} resumo={formato} temProjeto={ep.etapas.projeto === "concluida"} />}
+      formato={<><FormatoDoVideo slug={slug} resumo={formato} temProjeto={ep.etapas.projeto === "concluida"} /><Montagem slug={slug} atual={lerTipografia(slug, RAIZ)} temProjeto={ep.etapas.projeto === "concluida"} /></>}
       quadro={quadroMontado}
       rodape={<Videomaker slug={slug} pendente={ep.etapas.projeto === "concluida"} />}
       plano={

@@ -54,6 +54,16 @@ pnpm videos status ep01-tema
 pnpm ui                       # abre a interface local (http://localhost:3100); compila na 1ª vez. Opções: --porta, --dev, --build, --sem-abrir
 ```
 
+### App desktop (Electron)
+
+Prefere uma janela própria em vez do navegador? Rode:
+
+```bash
+pnpm desktop
+```
+
+O app sobe a interface sozinho (ou reaproveita uma já aberta) e a encerra ao fechar a janela. Menu: abrir a pasta `workspace`, abrir no navegador, recarregar. Continua rodando a partir da pasta do repositório, então os requisitos são os mesmos. Se o download do Electron travar na instalação (IPv6 lento), rode `NODE_OPTIONS=--dns-result-order=ipv4first pnpm rebuild electron`.
+
 ### Carrosséis
 ```bash
 pnpm videos carrossel criar "Meu tema" --tema "do que fala" --slides 7   # rascunho com o Claude

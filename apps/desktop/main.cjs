@@ -1,0 +1,183 @@
+// App desktop do Videos Studio: abre a interface web numa janela própria.
+// Sobe `pnpm videos ui` (ou reaproveita uma interface já aberta) e encerra tudo ao sair.
+const { app, BrowserWindow, Menu, shell } = require("electron");
+const { spawn, execFileSync } = require("node:child_process");
+const http = require("node:http");
+const net = require("node:net");
+const path = require("node:path");
+const fs = require("node:fs");
+
+const RAIZ = path.resolve(__dirname, "..", "..");
+const PORTA_PREFERIDA = 3100;
+const TESTE = process.env.VIDEOS_DESKTOP_TESTE; // caminho de PNG: tira print e sai
+
+let janela = null;
+let filho = null; // processo da interface, só se fomos nós que subimos
+let encerrando = false;
+
+function pathDoUsuario() {
+  // Apps gráficos nem sempre herdam o PATH do terminal (nvm, pnpm…).
+  try {
+    const shellDoUsuario = process.env.SHELL || "/bin/bash";
+    const out = execFileSync(shellDoUsuario, ["-ilc", 'echo "__P__$PATH"'], {
+      encoding: "utf8",
+      timeout: 5000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const linha = out.split("\n").find((l) => l.includes("__P__"));
+    if (linha) return linha.slice(linha.indexOf("__P__") + 5).trim();
+  } catch {}
+  return process.env.PATH || "";
+}
+
+function responde(porta) {
+  return new Promise((ok) => {
+    const req = http.get({ host: "127.0.0.1", port: porta, path: "/", timeout: 1500 }, (res) => {
+      res.resume();
+      ok(true);
+    });
+    req.on("error", () => ok(false));
+    req.on("timeout", () => {
+      req.destroy();
+      ok(false);
+    });
+  });
+}
+
+function portaLivre(porta) {
+  return new Promise((ok) => {
+    const s = net.createServer();
+    s.once("error", () => ok(false));
+    s.once("listening", () => s.close(() => ok(true)));
+    s.listen(porta, "127.0.0.1");
+  });
+}
+
+async function escolherPorta() {
+  for (let p = PORTA_PREFERIDA; p < PORTA_PREFERIDA + 20; p++) {
+    if (await portaLivre(p)) return p;
+  }
+  return PORTA_PREFERIDA;
+}
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const SPLASH = (msg, erro) =>
+  "data:text/html;charset=utf-8," +
+  encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0b0f;color:#e8e8ee;font:16px system-ui,sans-serif;text-align:center">
+<div><div style="font-size:22px;font-weight:700;margin-bottom:10px">Videos Studio</div>
+<div style="opacity:.75;max-width:520px;white-space:pre-wrap;${erro ? "color:#ff8a8a" : ""}">${msg}</div></div>`);
+
+function mostrar(msg, erro = false) {
+  if (janela && !janela.isDestroyed()) janela.loadURL(SPLASH(msg, erro));
+}
+
+function parar() {
+  if (!filho || filho.killed) return;
+  try {
+    process.kill(-filho.pid, "SIGTERM"); // grupo inteiro (pnpm → node → next)
+  } catch {}
+  filho = null;
+}
+
+async function iniciarInterface() {
+  if (await responde(PORTA_PREFERIDA)) return `http://localhost:${PORTA_PREFERIDA}`;
+  const porta = await escolherPorta();
+  let log = "";
+  filho = spawn("pnpm", ["videos", "ui", "--porta", String(porta), "--sem-abrir"], {
+    cwd: RAIZ,
+    detached: true,
+    env: { ...process.env, PATH: pathDoUsuario() },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const guarda = (d) => (log = (log + d).slice(-1500));
+  filho.stdout.on("data", guarda);
+  filho.stderr.on("data", guarda);
+  let saiu = false;
+  filho.on("exit", () => {
+    saiu = true;
+    if (!encerrando) mostrar("A interface foi encerrada.\n\n" + log, true);
+  });
+  filho.on("error", (e) => {
+    saiu = true;
+    mostrar("Não consegui iniciar `pnpm videos ui`: " + e.message, true);
+  });
+  const inicio = Date.now();
+  while (!saiu && Date.now() - inicio < 240000) {
+    if (await responde(porta)) return `http://localhost:${porta}`;
+    await esperar(700);
+  }
+  throw new Error(saiu ? "A interface não subiu.\n\n" + log : "Tempo esgotado esperando a interface.");
+}
+
+function menu() {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "Videos Studio",
+        submenu: [
+          { label: "Abrir pasta workspace", click: () => shell.openPath(path.join(RAIZ, "workspace")) },
+          { label: "Abrir no navegador", click: () => janela && shell.openExternal(janela.webContents.getURL()) },
+          { type: "separator" },
+          { role: "reload", label: "Recarregar" },
+          { role: "toggleDevTools", label: "Ferramentas do desenvolvedor" },
+          { role: "togglefullscreen", label: "Tela cheia" },
+          { type: "separator" },
+          { role: "quit", label: "Sair" },
+        ],
+      },
+      { role: "editMenu", label: "Editar" },
+    ]),
+  );
+}
+
+async function abrir() {
+  menu();
+  janela = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: "#0b0b0f",
+    title: "Videos Studio",
+    show: !TESTE,
+  });
+  janela.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
+  mostrar("Iniciando a interface…\nNa primeira vez pode levar ~1 minuto (compilação).");
+  try {
+    const url = await iniciarInterface();
+    await janela.loadURL(url);
+    if (TESTE) {
+      await esperar(2500);
+      const img = await janela.webContents.capturePage();
+      fs.writeFileSync(TESTE, img.toPNG());
+      app.quit();
+    }
+  } catch (e) {
+    mostrar(String(e.message || e), true);
+    if (TESTE) {
+      fs.writeFileSync(TESTE + ".erro.txt", String(e.message || e));
+      app.quit();
+    }
+  }
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (janela) {
+      if (janela.isMinimized()) janela.restore();
+      janela.focus();
+    }
+  });
+  app.whenReady().then(abrir);
+  app.on("before-quit", () => {
+    encerrando = true;
+    parar();
+  });
+  app.on("window-all-closed", () => app.quit());
+}

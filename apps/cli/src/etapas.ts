@@ -6,7 +6,7 @@ import {
   alinhar, cuesParaMisturar, misturarSons, resumoDosSons, instrucoesDeSkills, instrucoesDeEstilo, instrucoesDoBriefing, instrucoesDeMemoria, guardarPlanoOriginal, candidatosDaCapa, escolherFrameDaCapa, escreverProjetoCapa, extrairFrame, htmlCapa, montarGrade, sondar, temColchetes,
   cortarVideo, escreverProjeto, recorteValido, recortarPessoa, rostoDoRecorte, efeitosDeRender, estiloDoEpisodio, efeitosDoEpisodio, medirRostosNasTrocas, prepararBroll, lerBrollGuardado, montarCartoes, quadroDoEpisodio, layoutsDoEpisodio, telasDoBruto, deslocamentosDeTela, cortarTela, VERSAO_HYPERFRAMES, gerarLegendas, gerarRelatorio, legendasParaSrt, montarTimeline,
   listarBrutos, lerEpisodio, lerPerfil, montarPlano, parseRoteiro, planoAprovado, planoParaMarkdown, TranscricaoSchema,
-  aprenderAposEpisodio, lerTipografia, renderizarTipografia, vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
+  corrigirTranscricao, aprenderAposEpisodio, lerTipografia, renderizarTipografia, vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
 } from "@videos-studio/core";
 
 /** Palavras por vez vêm da configuração (mínimo 2, ou 1 quando a pessoa pede uma por vez). */
@@ -74,7 +74,8 @@ export async function transcrever(slug: string, opts: { modelo: string; vocabula
       process.stderr.write("\n");
     }
     const destino = join(workspacePaths().episodio(slug), "transcricao.json");
-    writeFileSync(destino, JSON.stringify(resultados, null, 2) + "\n");
+    const finais = await corrigir(slug, resultados, termos, ep.roteiro);
+    writeFileSync(destino, JSON.stringify(finais, null, 2) + "\n");
     ep.etapas.transcricao = "concluida";
     ep.execucao.transcricao = { modelo: opts.modelo, glossario: prompt, arquivos: videos.length };
     salvarEpisodio(ep);
@@ -84,6 +85,20 @@ export async function transcrever(slug: string, opts: { modelo: string; vocabula
     ep.etapas.transcricao = "erro";
     salvarEpisodio(ep);
     throw e;
+  }
+}
+
+/** Conserta a transcrição antes de qualquer texto sair dela. A original fica guardada; se o Claude falhar, segue com ela. */
+export async function corrigir(slug: string, originais: Parameters<typeof corrigirTranscricao>[0], vocabulario: string[], roteiro?: string) {
+  writeFileSync(join(workspacePaths().episodio(slug), "transcricao-original.json"), JSON.stringify(originais, null, 2) + "\n");
+  console.log("Conferindo a transcrição (Claude)…");
+  try {
+    const r = await corrigirTranscricao(originais, { vocabulario, roteiro: roteiro && existsSync(roteiro) ? readFileSync(roteiro, "utf8") : undefined });
+    for (const t of r.trocas) console.log(`  corrigido: ${t}`);
+    return r.transcricoes;
+  } catch (e) {
+    console.warn(`⚠ Não consegui conferir a transcrição: ${e instanceof Error ? e.message : String(e)}`);
+    return originais;
   }
 }
 

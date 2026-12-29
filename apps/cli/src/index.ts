@@ -399,6 +399,16 @@ program
   });
 
 program
+  .command("criar <slug> <bruto>")
+  .description("Do vídeo bruto à prévia, sem roteiro: copia a edição da referência e salva o estilo sozinho")
+  .option("--referencia <arquivo|link>", "vídeo cuja edição será copiada")
+  .option("--estilo <id>", "um estilo já salvo, no lugar da referência")
+  .action(async (slug: string, bruto: string, o: { referencia?: string; estilo?: string }) => {
+    const { criar } = await import("./criar.js");
+    await criar(slug, bruto, o);
+  });
+
+program
   .command("episodio <roteiro> <bruto>")
   .description("Tudo num comando: do bruto ao pacote final, parando no checkpoint de aprovação. Retoma de onde parou.")
   .option("--slug <slug>", "nome do episódio (padrão: derivado do roteiro, ex.: ep01-meu-tema)")

@@ -31,7 +31,47 @@ export type Slide = z.infer<typeof SlideSchema>;
 export const FORMATOS = { "4:5": { largura: 1080, altura: 1350 }, "1:1": { largura: 1080, altura: 1080 } } as const;
 export type Formato = keyof typeof FORMATOS;
 
+const COR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const FONTES_DO_TEMA = {
+  sans: "'Montserrat','Segoe UI',Arial,sans-serif",
+  serif: "'Playfair Display','DejaVu Serif',Georgia,serif",
+  mono: "'JetBrains Mono','DejaVu Sans Mono',monospace",
+  condensada: "'Oswald','Roboto Condensed','Arial Narrow',sans-serif",
+} as const;
+/** Visual copiado de um exemplo. Sem tema, vale o estilo da série. */
+export const TemaSchema = z.object({
+  fundo: COR,
+  /** Segunda cor do degradê; igual ao fundo quando é liso. */
+  fundo2: COR,
+  texto: COR,
+  acento: COR,
+  fonte: z.enum(["sans", "serif", "mono", "condensada"]),
+  alinhamento: z.enum(["esquerda", "centro"]),
+  vertical: z.enum(["topo", "centro", "base"]),
+  caixaAlta: z.boolean(),
+  barra: z.boolean(),
+});
+export type Tema = z.infer<typeof TemaSchema>;
+
+function cssDoTema(t: Tema) {
+  const centro = t.alinhamento === "centro";
+  return `
+.slide{background:linear-gradient(160deg,${t.fundo},${t.fundo2});color:${t.texto};font-family:${FONTES_DO_TEMA[t.fonte]};justify-content:${{ topo: "flex-start", centro: "center", base: "flex-end" }[t.vertical]};padding-top:150px;padding-bottom:150px${centro ? ";text-align:center;align-items:center" : ""}}
+html,body{background:${t.fundo}}
+p.corpo{color:${t.texto};opacity:.86}
+.pagina{color:${t.texto};opacity:.55}
+.a,.marca,.seta{color:${t.acento}}
+.barra{background:${t.acento};display:${t.barra ? "block" : "none"}}
+.num{background:${t.acento};color:${t.fundo}}
+.item{text-align:left}
+.botao{background:${t.acento};color:${t.fundo}${centro ? ";align-self:center" : ""}}
+${t.caixaAlta ? "h1,h2{text-transform:uppercase}" : ""}`;
+}
+
 export const CarrosselSchema = z.object({
+  tema: TemaSchema.optional(),
+  /** Outras opções de gancho para a capa. */
+  ganchos: z.array(z.string()).optional(),
   slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use minúsculas e hífens"),
   titulo: z.string().default(""),
   formato: z.enum(["4:5", "1:1"]).default("4:5"),
@@ -132,7 +172,7 @@ export function htmlSlide(c: Carrossel, indice: number, o: OpcoesHtml): string {
     layout === "imagem-topo" ? `<div class="foto"></div>${titulo}${corpo}${botao}`
     : layout === "exemplo" ? `${titulo}<div class="moldura"><div class="etiqueta">${escaparHtml(s.rotulo || "Exemplo")}</div></div>${corpo}${botao}`
     : `${barra}${titulo}${corpo}${itens}${botao}`;
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=${largura}"><style>${css(o, largura, altura, "#0b0d12")}</style></head><body>
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=${largura}"><style>${css(o, largura, altura, "#0b0d12")}${c.tema ? cssDoTema(c.tema) : ""}</style></head><body>
 <div class="${classes}"${img}>
 ${c.marca ? `<div class="marca">${escaparHtml(c.marca)}</div>` : ""}${miolo}
 <div class="pagina">${num} / ${String(c.slides.length).padStart(2, "0")}</div>${ultimo ? "" : '<div class="seta">→</div>'}

@@ -77,6 +77,7 @@ const SecoesSchema = z.object({
   reproduzir: z.string().describe("passos numerados e concretos, com valores"),
   incertezas: z.string().describe("o que não dá para saber pelos quadros"),
   receita: z.object({
+    montagem: z.enum(["tipografia", "padrao"]).describe('"tipografia" se o vídeo usa blocos de texto com palavra-chave muito maior que o apoio; senão "padrao" (legendas comuns)'),
     destaqueDe: z.string().describe("cor clara inicial do degradê da palavra em destaque, #rrggbb"),
     destaqueAte: z.string().describe("cor final do degradê, #rrggbb (igual à inicial se for cor lisa)"),
     escala: z.number().describe("tamanho do texto: 1 = palavra-chave com 15% da largura do quadro; de 0.7 a 1.3"),
@@ -89,6 +90,15 @@ const claro = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return /^#[0-9a-f]{6}$/i.test(hex) && (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 >= 0.4;
 };
+
+export function montagemDaReferencia(id: string, raiz = process.cwd()): "tipografia" | "padrao" | undefined {
+  try {
+    const m = JSON.parse(readFileSync(join(pastaDoEstilo(id, raiz), "receita.json"), "utf8")).montagem;
+    return m === "tipografia" || m === "padrao" ? m : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Valores de render aprendidos de uma referência; descarta o que ficaria ilegível ou fora da faixa. */
 export function sanearReceita(r: { destaqueDe: string; destaqueAte: string; escala: number; posicao: "auto" | "acima" | "baixo" }): Partial<Ajustes> {
@@ -137,7 +147,7 @@ ${lerMemoria(raiz).regras.map((r) => `- ${r.texto}`).join("\n") || "(nenhuma)"}`
   const titulos: [Exclude<keyof z.infer<typeof SecoesSchema>, "receita" | "licoes">, string][] = [["gancho", "Gancho"], ["legendas", "Legendas"], ["textoNaTela", "Texto e gráficos na tela"], ["enquadramento", "Enquadramento e câmera"], ["transicoes", "Transições e efeitos"], ["cor", "Cor e acabamento"], ["reproduzir", "Como reproduzir"], ["incertezas", "O que não deu para saber"]];
   const guia = `# Estilo: ${p.nome}\n\n${titulos.map(([k, t]) => `## ${t}\n\n${dados[k]}`).join("\n\n")}\n`;
   writeFileSync(join(pasta, "GUIA.md"), guia);
-  writeFileSync(join(pasta, "receita.json"), JSON.stringify(sanearReceita(dados.receita), null, 2) + "\n");
+  writeFileSync(join(pasta, "receita.json"), JSON.stringify({ montagem: dados.receita.montagem, ...sanearReceita(dados.receita) }, null, 2) + "\n");
   aprenderDaReferencia(id, dados.licoes, p.nome, raiz);
   return guia;
 }

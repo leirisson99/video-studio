@@ -22,27 +22,35 @@ const ITENS: { href: string; rotulo: string; icone: ReactNode }[] = [
   { href: "/configuracoes", rotulo: "Configurações", icone: I("M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6") },
 ];
 
+const PRINCIPAIS: typeof ITENS = [
+  { href: "/episodios/novo", rotulo: "Criar vídeo", icone: I("M12 5v14M5 12h14") },
+  { href: "/carrosseis/novo", rotulo: "Criar carrossel", icone: I("M7 6h10v12H7zM3 8v8M21 8v8") },
+  { href: "/episodios", rotulo: "Meus vídeos", icone: I("M4 5h16v14H4zM4 9h16M8 5v4M16 5v4") },
+];
+const ITENS_DO_MENU = [...PRINCIPAIS, ...ITENS.filter((i) => i.href !== "/episodios")];
+
 export function Sidebar() {
   const atual = usePathname();
-  const ativo = (h: string) => (h === "/" ? atual === "/" : atual.startsWith(h));
+  const ativo = (h: string) => (h === "/" ? atual === "/" : h === "/episodios" || h === "/carrosseis" ? atual.startsWith(h) && atual !== `${h}/novo` : atual.startsWith(h));
+  const item = (i: (typeof ITENS)[number]) => (
+    <Link key={i.href} href={i.href} title={i.rotulo} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${ativo(i.href) ? "bg-destaque/15 text-destaque" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"}`}>
+      {i.icone}
+      <span className="hidden lg:inline">{i.rotulo}</span>
+    </Link>
+  );
   return (
     <aside className="flex w-16 shrink-0 flex-col border-r border-borda bg-[#0a0c11] lg:w-56">
       <Link href="/" className="flex h-12 items-center gap-2 border-b border-borda px-4 font-extrabold tracking-tight">
         <span className="grid size-6 place-items-center rounded bg-destaque text-xs text-black">▶</span>
         <span className="hidden lg:inline">Videos <span className="text-destaque">Studio</span></span>
       </Link>
-      <nav className="flex flex-1 flex-col gap-1 p-2">
-        {ITENS.map((i) => (
-          <Link
-            key={i.href}
-            href={i.href}
-            title={i.rotulo}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${ativo(i.href) ? "bg-destaque/15 text-destaque" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"}`}
-          >
-            {i.icone}
-            <span className="hidden lg:inline">{i.rotulo}</span>
-          </Link>
-        ))}
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
+        {PRINCIPAIS.map(item)}
+        {/* o resto é para quem quer ajustar à mão */}
+        <details className="mt-3" open={ITENS_DO_MENU.some((i) => ativo(i.href) && !PRINCIPAIS.includes(i)) || undefined}>
+          <summary className="cursor-pointer px-3 py-2 text-xs text-zinc-500 hover:text-zinc-300">Mais</summary>
+          <div className="flex flex-col gap-1">{ITENS_DO_MENU.filter((i) => !PRINCIPAIS.includes(i)).map(item)}</div>
+        </details>
       </nav>
       <p className="hidden p-4 text-[11px] text-zinc-600 lg:block">Tudo roda local, na sua máquina.</p>
     </aside>

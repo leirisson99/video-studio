@@ -54,3 +54,7 @@ export * from "./tipografia-meta.js";
 export * from "./tipografia.js";
 export * from "./guia-detalhado.js";
 export * from "./aprendizado.js";
+export * from "./roteiro-da-fala.js";
+export * from "./estudar-referencia.js";
+export * from "./carrossel-por-exemplo.js";
+export * from "./corrigir-transcricao.js";

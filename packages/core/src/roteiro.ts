@@ -36,7 +36,8 @@ export function parseRoteiro(md: string): Roteiro {
   let campo: "Fala" | "Tela" | "Visual" | undefined;
 
   for (const bruta of md.split(/\r?\n/)) {
-    const linha = bruta.trim();
+    // aceita campos em lista ("- **Fala:** …") além do formato sem marcador
+    const linha = bruta.trim().replace(/^[-*]\s+(?=\*\*)/, "");
 
     const h1 = /^#\s+(.*)$/.exec(linha);
     if (h1 && !roteiro.titulo) {

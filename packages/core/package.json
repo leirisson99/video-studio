@@ -16,7 +16,8 @@
     "./conexoes-meta": "./src/conexoes-meta.ts",
     "./edicao-ia-meta": "./src/edicao-ia-meta.ts",
     "./estilo-visual-meta": "./src/estilo-visual-meta.ts",
-    "./videomaker-meta": "./src/videomaker-meta.ts"
+    "./videomaker-meta": "./src/videomaker-meta.ts",
+    "./roteirista-meta": "./src/roteirista-meta.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

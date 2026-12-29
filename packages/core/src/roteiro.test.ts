@@ -92,4 +92,9 @@ describe("textoDaTela", () => {
     expect(textoDaTela("'Não funciona' é o começo")).toBe("'Não funciona' é o começo");
     expect(textoDaTela('Ele disse "oi"')).toBe('Ele disse "oi"');
   });
+
+  it("aceita campos em lista (- **Fala:** …)", () => {
+    const r = parseRoteiro('# T\n\n## Gancho (0–3s)\n- **Fala:** "Oi."\n- **Tela:** Olá\n- **Visual:** câmera\n');
+    expect(r.blocos[0]).toMatchObject({ falas: ["Oi."], tela: ["Olá"], visual: "câmera" });
+  });
 });

@@ -9,6 +9,7 @@ const I = (d: string) => (
 
 const ITENS: { href: string; rotulo: string; icone: ReactNode }[] = [
   { href: "/", rotulo: "Dashboard", icone: I("M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10") },
+  { href: "/roteirista", rotulo: "Roteirista", icone: I("M4 20l4-1 11-11a2.1 2.1 0 00-3-3L5 16l-1 4zM14 7l3 3") },
   { href: "/episodios", rotulo: "Episódios", icone: I("M4 5h16v14H4zM4 9h16M8 5v4M16 5v4") },
   { href: "/biblioteca", rotulo: "Biblioteca", icone: I("M4 6a2 2 0 012-2h4l2 2h6a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z") },
   { href: "/calendario", rotulo: "Calendário", icone: I("M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 13h2M13 13h2M9 16h2") },

@@ -35,6 +35,7 @@ export * from "./imagem-ia.js";
 export * from "./estilo-visual.js";
 export * from "./videomaker.js";
 export * from "./roteirista.js";
+export * from "./baixar-link.js";
 export * from "./calendario-ia.js";
 export * from "./broll.js";
 export * from "./formato.js";

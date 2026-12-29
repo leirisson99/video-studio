@@ -255,6 +255,14 @@ program
   });
 
 program
+  .command("analisar <slug>")
+  .description("Olha as gravações e marca olhos fechados, olhar fora, mão na frente etc. (usa o Claude)")
+  .action(async (slug: string) => {
+    const { analisar } = await import("./etapas.js");
+    await analisar(slug, { refazer: true });
+  });
+
+program
   .command("planejar <slug>")
   .description("Alinha a transcrição ao roteiro (Claude) e gera o plano de cortes para aprovação")
   .option("--modelo <modelo>", "modelo do Claude (padrão: o do seu Claude Code)")

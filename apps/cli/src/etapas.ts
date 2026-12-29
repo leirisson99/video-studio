@@ -6,7 +6,7 @@ import {
   alinhar, cuesParaMisturar, misturarSons, resumoDosSons, instrucoesDeSkills, instrucoesDeEstilo, instrucoesDoBriefing, instrucoesDeMemoria, guardarPlanoOriginal, candidatosDaCapa, escolherFrameDaCapa, escreverProjetoCapa, extrairFrame, htmlCapa, montarGrade, sondar, temColchetes,
   cortarVideo, escreverProjeto, recorteValido, recortarPessoa, rostoDoRecorte, efeitosDeRender, estiloDoEpisodio, efeitosDoEpisodio, medirRostosNasTrocas, prepararBroll, lerBrollGuardado, montarCartoes, quadroDoEpisodio, layoutsDoEpisodio, telasDoBruto, deslocamentosDeTela, cortarTela, VERSAO_HYPERFRAMES, gerarLegendas, gerarRelatorio, legendasParaSrt, montarTimeline,
   listarBrutos, lerEpisodio, lerPerfil, montarPlano, parseRoteiro, planoAprovado, planoParaMarkdown, TranscricaoSchema,
-  corrigirTranscricao, aprenderAposEpisodio, lerTipografia, renderizarTipografia, vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
+  analisarBruto, analiseParaCortes, lerAnalise, corrigirTranscricao, aprenderAposEpisodio, lerTipografia, salvarTipografia, renderizarTipografia, vocabularioDoRoteiro, promptDoWhisper, salvarEpisodio, transcreverArquivo, workspacePaths, hashRoteiro, invalidarAPartirDe,
 } from "@videos-studio/core";
 
 /** Palavras por vez vêm da configuração (mínimo 2, ou 1 quando a pessoa pede uma por vez). */
@@ -102,7 +102,25 @@ export async function corrigir(slug: string, originais: Parameters<typeof corrig
   }
 }
 
+/** Olha as gravações antes de cortar. É um extra: se falhar, a edição segue só com a fala. */
+export async function analisar(slug: string, opts: { modelo?: string; refazer?: boolean } = {}) {
+  const ep = lerEpisodio(slug);
+  if (!ep.bruto) return;
+  const brutos = listarBrutos(ep.bruto);
+  const feita = lerAnalise(slug);
+  if (!opts.refazer && feita && brutos.every((v) => feita.takes.some((t) => t.arquivo === basename(v)))) return;
+  console.log("PASSO: Olhando o seu vídeo");
+  try {
+    const a = await analisarBruto(slug, brutos, process.cwd(), opts);
+    for (const t of a.takes) console.log(`  ${t.arquivo}: nota ${t.nota}/10, ${t.problemas.length} trecho(s) com problema`);
+    for (const d of a.dicas) console.log(`  Dica: ${d}`);
+  } catch (e) {
+    console.warn(`⚠ Não consegui analisar o vídeo: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 export async function planejar(slug: string, opts: { modelo?: string }) {
+  if (lerTipografia(slug).blocos.length) salvarTipografia(slug, { cortes: "" }); // replanejar refaz também textos e câmera
   const ep = lerEpisodio(slug);
   if (!ep.roteiro) throw new Error("Episódio sem roteiro. Defina `roteiro` em episodio.json ou crie com `videos novo --roteiro`.");
   const arqTranscricao = join(workspacePaths().episodio(slug), "transcricao.json");
@@ -116,7 +134,7 @@ export async function planejar(slug: string, opts: { modelo?: string }) {
   ep.etapas.alinhamento = "em_andamento";
   salvarEpisodio(ep);
   try {
-    const { llm, custoUsd } = await alinhar(roteiro, transcricoes, { modelo: opts.modelo, instrucoes: instrucoesDeMemoria("plano") + instrucoesDeEstilo() + instrucoesDoBriefing(slug) + instrucoesDeSkills("plano") });
+    const { llm, custoUsd } = await alinhar(roteiro, transcricoes, { modelo: opts.modelo, instrucoes: analiseParaCortes(lerAnalise(slug), transcricoes) + instrucoesDeMemoria("plano") + instrucoesDeEstilo() + instrucoesDoBriefing(slug) + instrucoesDeSkills("plano") });
     Object.assign(ep, invalidarAPartirDe(ep, "legendas")); // plano novo: tudo depois dele e a aprovação perdem a validade
     ep.etapas.alinhamento = "concluida";
     ep.plano = montarPlano(roteiro, llm, transcricoes);

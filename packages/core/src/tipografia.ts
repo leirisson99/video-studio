@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
+import { analiseNoEditado, lerAnalise } from "./analise-bruto.js";
 import { lerAjustes } from "./aprendizado.js";
 import { visualDoEpisodio } from "./estilo-visual.js";
 import { guiaDoEstilo, receitaDoEstilo } from "./guia-detalhado.js";
@@ -101,6 +102,9 @@ ${(estiloId && guiaDoEstilo(estiloId, raiz)) || "nenhum guia: edite com ritmo de
 
 ## Regras da pessoa
 ${escolha.observacoes || "nenhuma"}
+
+## Problemas na imagem (disfarce: aproxime, mude o enquadramento ou chame a atenção para o texto; nunca "aproximar" devagar sobre eles)
+${analiseNoEditado(lerAnalise(slug, raiz), segmentos).join("\n") || "nenhum"}
 
 ## O que você pode usar
 ${catalogo.texto}

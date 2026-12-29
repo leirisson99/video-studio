@@ -60,3 +60,4 @@ export * from "./carrossel-por-exemplo.js";
 export * from "./corrigir-transcricao.js";
 export * from "./composicao-tipografia.js";
 export * from "./plano-de-edicao.js";
+export * from "./analise-bruto.js";

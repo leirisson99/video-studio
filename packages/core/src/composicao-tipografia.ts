@@ -195,7 +195,7 @@ export function htmlTipografia(p: DadosDaTipografia): string {
       @font-face { font-family: "Tipo"; src: url("assets/fonte.ttf"); font-weight: 800; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
-      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "Tipo", "Inter Display", Montserrat, sans-serif; font-weight: 800; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "Tipo", Montserrat, sans-serif; font-weight: 800; }
       .cam { position: absolute; inset: 0; overflow: hidden; }
       .sombra { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,${p.ajustes.escurecer}) 100%); }
       .bloco { position: absolute; left: 60px; width: 960px; display: flex; flex-direction: column; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)) drop-shadow(0 0 26px rgba(0,0,0,.45)); }

@@ -27,7 +27,7 @@ import {
   FORMATOS_DE_SAIDA,
   workspacePaths,
 } from "@videos-studio/core";
-import { capa, legendas, planejar, projeto, relatorio, renderizar, transcrever } from "./etapas.js";
+import { analisar, capa, legendas, planejar, projeto, relatorio, renderizar, transcrever } from "./etapas.js";
 
 export interface OpcoesEpisodio {
   slug?: string;
@@ -101,6 +101,7 @@ export async function episodio(roteiroArg: string, brutoArg: string, opts: Opcoe
 
   // 3. da transcrição à prévia
   await etapa(atual, "transcricao", "Transcrição (Whisper local)", () => transcrever(slug, { modelo: opts.modelo, vocabulario: opts.vocabulario }));
+  if (atual().etapas.plano !== "concluida") await analisar(slug, { modelo: opts.modeloClaude });
   await etapa(atual, "plano", "Alinhamento e plano de cortes (Claude)", () => planejar(slug, { modelo: opts.modeloClaude }));
   // sugestão de formato (não muda nada sozinha: o vídeo só sai em paisagem se você escolher)
   try {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { criarVideoAction, finalizarAction, pedirMudancaAction, retomarAction } from "@/app/actions-criar";
 
-interface Progresso { titulo: string; etapas: Record<string, string>; tarefa: { rodando: boolean; erro: boolean; log: string } }
+interface Progresso { dicas: string[]; titulo: string; etapas: Record<string, string>; tarefa: { rodando: boolean; erro: boolean; log: string } }
 interface Render { rodando: boolean; concluido: boolean; erro: boolean }
 
 const botao = "rounded-xl bg-destaque px-6 py-3 text-sm font-bold text-black hover:brightness-110 disabled:opacity-40";
@@ -164,6 +164,12 @@ function Resultado({ slug }: { slug: string }) {
         <button type="button" disabled={pendente || render?.rodando || !pedido.trim()} onClick={() => iniciar(async () => { setAviso(""); const r = await pedirMudancaAction(slug, pedido); setAviso(r.erro ?? r.resumo ?? ""); if (!r.erro) setPedido(""); })} className="rounded-lg border border-borda px-4 text-sm hover:border-destaque disabled:opacity-40">{pendente ? "…" : "Mudar"}</button>
       </div>
       {aviso && <p role="status" className="text-sm text-zinc-300">{aviso}</p>}
+      {p.dicas.length > 0 && (
+        <div className="rounded-xl border border-borda bg-painel p-4">
+          <p className="text-sm font-semibold">Para o próximo vídeo ficar melhor</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-400">{p.dicas.map((d) => <li key={d}>{d}</li>)}</ul>
+        </div>
+      )}
       <div className="flex justify-between text-xs text-zinc-500">
         <button type="button" onClick={novo} className="underline hover:text-zinc-300">Fazer outro vídeo</button>
         <Link href={`/episodio/${slug}`} className="underline hover:text-zinc-300">Ajustar no editor</Link>

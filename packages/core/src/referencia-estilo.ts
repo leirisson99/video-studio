@@ -58,6 +58,8 @@ export const PerfilEstiloSchema = z.object({
   /** Como este estilo muda o visual do episódio (legendas, texto da tela, cor de destaque, efeitos). Gerado a pedido. */
   visual: VisualSchema.optional(),
   custoUsd: z.number().optional(),
+  /** Veio da galeria de estilos prontos: o ritmo é um alvo, não uma medida de vídeo. */
+  pronto: z.boolean().optional(),
 });
 export type PerfilEstilo = z.infer<typeof PerfilEstiloSchema>;
 const IndiceSchema = z.object({ perfis: z.array(PerfilEstiloSchema).default([]) });
@@ -212,7 +214,7 @@ export function listarEstilos(raiz = process.cwd()): PerfilEstilo[] {
     return [];
   }
 }
-function salvarEstilos(perfis: PerfilEstilo[], raiz: string) {
+export function salvarEstilos(perfis: PerfilEstilo[], raiz: string) {
   mkdirSync(join(workspacePaths(raiz).raiz, "estilos"), { recursive: true });
   writeFileSync(arquivoIndice(raiz), JSON.stringify({ perfis }, null, 2) + "\n");
 }

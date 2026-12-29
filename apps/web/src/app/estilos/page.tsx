@@ -6,11 +6,12 @@ import { RAIZ } from "@/lib/workspace";
 
 export const dynamic = "force-dynamic";
 
-export default function PaginaEstilos() {
+export default async function PaginaEstilos({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+  const { aba } = await searchParams;
   const videos = listarPasta("referencias").filter((i) => i.tipo === "video").map((i) => ({ caminho: i.caminho, nome: i.nome }));
   return (
     <Pagina titulo="Estilos" subtitulo="Meça um vídeo de referência e use o ritmo dele como alvo no plano de cortes.">
-      <Estilos perfis={listarEstilos(RAIZ)} videos={videos} />
+      <Estilos abaInicial={aba === "galeria" ? "galeria" : "meus"} perfis={listarEstilos(RAIZ)} videos={videos} />
     </Pagina>
   );
 }

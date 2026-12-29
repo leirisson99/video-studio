@@ -13,7 +13,7 @@ OUT="$AQUI/dist"; PKG="$OUT/pkg"
 rm -rf "$PKG"; mkdir -p "$PKG/DEBIAN" "$PKG/opt/videos-studio/resources/app" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/512x512/apps"
 cp -a "$DIST/." "$PKG/opt/videos-studio/"
 rm -f "$PKG/opt/videos-studio/resources/default_app.asar"
-cp "$AQUI/main.cjs" "$AQUI/preload.cjs" "$AQUI/barra.html" "$PKG/opt/videos-studio/resources/app/"
+cp "$AQUI/main.cjs" "$AQUI/preload.cjs" "$AQUI/barra.html" "$AQUI/projetos.html" "$PKG/opt/videos-studio/resources/app/"
 cat > "$PKG/opt/videos-studio/resources/app/package.json" <<J
 {"name":"videos-studio","version":"$VERSAO","main":"main.cjs"}
 J

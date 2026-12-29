@@ -39,6 +39,76 @@ async function resolverRaiz() {
     dialog.showErrorBox("Pasta inválida", "Essa pasta não parece o repositório video-studio. Tente de novo.");
   }
 }
+
+// ---- Projetos: cada um é uma pasta com workspace/ (episódios, estilos, memória…) ----
+const PASTA_PROJETOS = () => path.join(require("node:os").homedir(), "VideosStudio");
+const ARQ_PROJETOS = () => path.join(app.getPath("userData"), "projetos.json");
+let PROJ = null; // projeto aberto
+
+const lerLista = () => { try { return JSON.parse(fs.readFileSync(ARQ_PROJETOS(), "utf8")).projetos || []; } catch { return []; } };
+const salvarLista = (l) => { fs.mkdirSync(path.dirname(ARQ_PROJETOS()), { recursive: true }); fs.writeFileSync(ARQ_PROJETOS(), JSON.stringify({ projetos: l }, null, 2)); };
+const ehProjeto = (p) => !!p && fs.existsSync(path.join(p, "workspace"));
+const slugDe = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function listaDeProjetos() {
+  let l = lerLista().filter((p) => fs.existsSync(p.pasta));
+  // Pastas já existentes em ~/VideosStudio entram sozinhas; o workspace antigo dentro do repositório também.
+  const achados = [];
+  try { for (const d of fs.readdirSync(PASTA_PROJETOS())) achados.push(path.join(PASTA_PROJETOS(), d)); } catch {}
+  achados.push(RAIZ);
+  for (const pasta of achados) {
+    if (ehProjeto(pasta) && !l.some((p) => p.pasta === pasta)) l.push({ nome: pasta === RAIZ ? "Workspace do repositório" : path.basename(pasta), pasta });
+  }
+  return l;
+}
+
+function contarEpisodios(pasta) {
+  try { return fs.readdirSync(path.join(pasta, "workspace", "saida")).filter((s) => fs.existsSync(path.join(pasta, "workspace", "saida", s, "episodio.json"))).length; } catch { return 0; }
+}
+
+function nomeDoPerfil() {
+  for (const p of [...lerLista().map((x) => x.pasta), RAIZ]) {
+    try { const n = JSON.parse(fs.readFileSync(path.join(p, "workspace", "perfil.json"), "utf8")).nome; if (n) return n; } catch {}
+  }
+  return require("node:os").userInfo().username;
+}
+
+// Atalho `pnpm videos` dentro do projeto: aponta para o CLI do repositório.
+const comandoDoCli = () => `node ${JSON.stringify(path.join(RAIZ, "node_modules", "tsx", "dist", "cli.mjs"))} ${JSON.stringify(path.join(RAIZ, "apps", "cli", "src", "index.ts"))}`;
+
+function escreverAtalho(pasta) {
+  fs.writeFileSync(path.join(pasta, "package.json"), JSON.stringify({ name: slugDe(path.basename(pasta)) || "projeto", private: true, scripts: { videos: comandoDoCli() } }, null, 2) + "\n");
+}
+
+function criarProjeto(nome) {
+  nome = String(nome || "").trim();
+  const slug = slugDe(nome);
+  if (!slug) return { erro: "Digite um nome para o projeto." };
+  const pasta = path.join(PASTA_PROJETOS(), slug);
+  if (fs.existsSync(pasta)) return { erro: `Já existe uma pasta ${pasta}. Escolha outro nome.` };
+  fs.mkdirSync(pasta, { recursive: true });
+  escreverAtalho(pasta);
+  try {
+    execFileSync("node", [path.join(RAIZ, "node_modules", "tsx", "dist", "cli.mjs"), path.join(RAIZ, "apps", "cli", "src", "index.ts"), "setup", "--nome", nomeDoPerfil()], {
+      cwd: pasta, env: { ...process.env, PATH: pathDoUsuario() }, timeout: 60000, stdio: "pipe",
+    });
+  } catch (e) {
+    return { erro: "Não consegui preparar o projeto: " + String((e.stderr || e.message || e)).slice(0, 300) };
+  }
+  const l = lerLista().filter((p) => p.pasta !== pasta);
+  l.push({ nome, pasta });
+  salvarLista(l);
+  return { pasta };
+}
+
+function registrarUso(pasta) {
+  const l = lerLista();
+  const i = l.findIndex((p) => p.pasta === pasta);
+  const base = listaDeProjetos().find((p) => p.pasta === pasta) || { nome: path.basename(pasta), pasta };
+  const item = { ...(i >= 0 ? l[i] : base), usado: Date.now() };
+  if (i >= 0) l[i] = item; else l.push(item);
+  salvarLista(l);
+}
 const PORTA_PREFERIDA = 3100;
 const TESTE = process.env.VIDEOS_DESKTOP_TESTE; // caminho de PNG: tira print e sai
 
@@ -50,7 +120,12 @@ let urlBase = null;
 let filho = null; // processo da interface, só se fomos nós que subimos
 let encerrando = false;
 
+let PATH_CACHE = null;
 function pathDoUsuario() {
+  if (PATH_CACHE) return PATH_CACHE;
+  return (PATH_CACHE = pathDoUsuarioSemCache());
+}
+function pathDoUsuarioSemCache() {
   // Apps gráficos nem sempre herdam o PATH do terminal (nvm, pnpm…).
   try {
     const shellDoUsuario = process.env.SHELL || "/bin/bash";
@@ -116,11 +191,10 @@ function parar() {
 }
 
 async function iniciarInterface() {
-  if (await responde(PORTA_PREFERIDA)) return `http://localhost:${PORTA_PREFERIDA}`;
   const porta = await escolherPorta();
   let log = "";
-  filho = spawn("pnpm", ["videos", "ui", "--porta", String(porta), "--sem-abrir"], {
-    cwd: RAIZ,
+  filho = spawn("node", [path.join(RAIZ, "node_modules", "tsx", "dist", "cli.mjs"), path.join(RAIZ, "apps", "cli", "src", "index.ts"), "ui", "--porta", String(porta), "--sem-abrir"], {
+    cwd: PROJ,
     detached: true,
     env: { ...process.env, PATH: pathDoUsuario() },
     stdio: ["ignore", "pipe", "pipe"],
@@ -135,7 +209,7 @@ async function iniciarInterface() {
   });
   filho.on("error", (e) => {
     saiu = true;
-    mostrar("Não consegui iniciar `pnpm videos ui`: " + e.message, true);
+    mostrar("Não consegui iniciar a interface: " + e.message, true);
   });
   const inicio = Date.now();
   while (!saiu && Date.now() - inicio < 240000) {
@@ -151,7 +225,8 @@ function menu() {
       {
         label: "Videos Studio",
         submenu: [
-          { label: "Abrir pasta workspace", click: () => shell.openPath(path.join(RAIZ, "workspace")) },
+          { label: "Trocar de projeto", accelerator: "CmdOrCtrl+P", click: () => ACOES.projetos() },
+          { label: "Abrir pasta workspace", click: () => shell.openPath(path.join(PROJ || RAIZ, "workspace")) },
           { label: "Abrir no navegador", click: () => urlBase && shell.openExternal(urlBase) },
           { type: "separator" },
           { label: "Recarregar", accelerator: "CmdOrCtrl+R", click: () => conteudo && conteudo.webContents.reload() },
@@ -187,17 +262,42 @@ function estadoDaBarra() {
 }
 
 const ACOES = {
+  projetos: () => telaDeProjetos(),
   voltar: () => conteudo.webContents.navigationHistory.goBack(),
   avancar: () => conteudo.webContents.navigationHistory.goForward(),
   recarregar: () => conteudo.webContents.reload(),
   inicio: () => urlBase && conteudo.webContents.loadURL(urlBase),
-  pasta: () => shell.openPath(path.join(RAIZ, "workspace")),
+  pasta: () => shell.openPath(path.join(PROJ || RAIZ, "workspace")),
   navegador: () => urlBase && shell.openExternal(conteudo.webContents.getURL().startsWith("http") ? conteudo.webContents.getURL() : urlBase),
   cheia: () => janela.setFullScreen(!janela.isFullScreen()),
   minimizar: () => janela.minimize(),
   maximizar: () => (janela.isMaximized() ? janela.unmaximize() : janela.maximize()),
   fechar: () => janela.close(),
 };
+
+async function telaDeProjetos() {
+  tentativa++;
+  parar();
+  urlBase = null;
+  await conteudo.webContents.loadFile(path.join(__dirname, "projetos.html"));
+}
+
+let tentativa = 0;
+async function abrirProjeto(pasta) {
+  const minha = ++tentativa;
+  parar();
+  PROJ = pasta;
+  registrarUso(pasta);
+  mostrar("Abrindo " + path.basename(pasta) + "…\nNa primeira vez pode levar ~1 minuto (compilação).");
+  try {
+    const url = await iniciarInterface();
+    if (minha !== tentativa) return; // o usuário voltou para a lista no meio do caminho
+    urlBase = url;
+    await conteudo.webContents.loadURL(url);
+  } catch (e) {
+    if (minha === tentativa) mostrar(String(e.message || e), true);
+  }
+}
 
 async function abrir() {
   if (!(await resolverRaiz())) return app.quit();
@@ -213,7 +313,7 @@ async function abrir() {
     show: true,
   });
   barra = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.cjs"), sandbox: true } });
-  conteudo = new WebContentsView();
+  conteudo = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.cjs"), sandbox: true } });
   janela.contentView.addChildView(conteudo);
   janela.contentView.addChildView(barra);
   barra.webContents.loadFile(path.join(__dirname, "barra.html"));
@@ -227,12 +327,40 @@ async function abrir() {
     shell.openExternal(url);
     return { action: "deny" };
   });
-  mostrar("Iniciando a interface…\nNa primeira vez pode levar ~1 minuto (compilação).");
+
+  // Só a tela local de projetos (file://) pode chamar estes comandos.
+  const daTelaLocal = (e) => e.senderFrame && e.senderFrame.url.startsWith("file://");
+  ipcMain.handle("projetos:listar", (e) => (daTelaLocal(e) ? listaDeProjetos().map((p) => ({ ...p, episodios: contarEpisodios(p.pasta) })).sort((a, b) => (b.usado || 0) - (a.usado || 0)) : []));
+  ipcMain.handle("projetos:criar", (e, nome) => (daTelaLocal(e) ? criarProjeto(nome) : { erro: "negado" }));
+  ipcMain.handle("projetos:abrir", (e, pasta) => { if (daTelaLocal(e) && listaDeProjetos().some((p) => p.pasta === pasta)) abrirProjeto(pasta); });
+  ipcMain.handle("projetos:pasta", (e, pasta) => { if (daTelaLocal(e) && listaDeProjetos().some((p) => p.pasta === pasta)) shell.openPath(pasta); });
+  ipcMain.handle("projetos:remover", (e, pasta) => {
+    if (!daTelaLocal(e)) return;
+    // Só tira da lista; nenhum arquivo é apagado. Pastas achadas sozinhas voltam na próxima abertura.
+    salvarLista(lerLista().filter((p) => p.pasta !== pasta));
+  });
+  ipcMain.handle("projetos:adicionar", async (e) => {
+    if (!daTelaLocal(e)) return null;
+    const r = await dialog.showOpenDialog(janela, { title: "Escolha a pasta de um projeto existente (com workspace/)", properties: ["openDirectory"] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const pasta = r.filePaths[0];
+    if (!ehProjeto(pasta)) return { erro: "Essa pasta não tem um workspace/. Use 'Criar projeto' para começar um novo." };
+    if (!fs.existsSync(path.join(pasta, "package.json"))) escreverAtalho(pasta);
+    salvarLista([...lerLista().filter((p) => p.pasta !== pasta), { nome: path.basename(pasta), pasta }]);
+    return null;
+  });
+
+  let idTeste = process.env.VIDEOS_DESKTOP_PROJETO;
+  if (process.env.VIDEOS_DESKTOP_CRIAR) {
+    const r = criarProjeto(process.env.VIDEOS_DESKTOP_CRIAR);
+    if (r.erro) throw new Error(r.erro);
+    idTeste = r.pasta;
+  }
   try {
-    urlBase = await iniciarInterface();
-    await wc.loadURL(urlBase);
+    if (idTeste) await abrirProjeto(idTeste);
+    else await telaDeProjetos();
     if (TESTE) {
-      await esperar(2500);
+      await esperar(idTeste ? 2500 : 1200);
       fs.writeFileSync(TESTE, (await wc.capturePage()).toPNG());
       fs.writeFileSync(TESTE + ".barra.png", (await barra.webContents.capturePage()).toPNG());
       app.quit();

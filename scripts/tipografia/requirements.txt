@@ -1,4 +1,0 @@
-numpy
-opencv-python-headless<5  # o 5 removeu o detector de rosto usado aqui
-pillow
-onnxruntime

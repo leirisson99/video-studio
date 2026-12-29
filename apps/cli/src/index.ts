@@ -376,10 +376,10 @@ program
 
 program
   .command("blocos <slug>")
-  .description("Tipografia mista: pede ao Claude a divisão da fala em blocos de texto (de novo, se já existir)")
+  .description("Tipografia mista: refaz o plano de edição (texto, câmera, transição e som de cada momento)")
   .action(async (slug) => {
-    const { gerarBlocos } = await import("@videos-studio/core");
-    const t = await gerarBlocos(slug);
+    const { gerarPlanoDeEdicao } = await import("@videos-studio/core");
+    const t = await gerarPlanoDeEdicao(slug);
     console.log(`${t.blocos.length} blocos de texto.`);
   });
 

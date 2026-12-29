@@ -69,6 +69,14 @@ function salvarSons(slug: string, cues: Cue[], raiz: string) {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+const DO_PLANO = "plano de edição";
+/** Troca os sons que o plano de edição pôs; os que a pessoa adicionou ficam. */
+export function definirSonsDoPlano(slug: string, sons: { tempo: number; id: string }[], raiz = process.cwd()) {
+  const meus = lerSons(slug, raiz).filter((c) => c.motivo !== DO_PLANO);
+  const novos = sons.map((s) => CueSchema.parse({ id: randomUUID().slice(0, 8), tempo: r2(s.tempo), fonte: { tipo: "gerado", id: s.id }, volumeDb: -22, motivo: DO_PLANO }));
+  salvarSons(slug, [...meus, ...novos], raiz);
+}
+
 /** Caminho do som gerado; cria o arquivo na primeira vez (WAV 44,1 kHz estéreo). */
 export function arquivoDoSomGerado(id: string, raiz = process.cwd()): string {
   const som = SONS_GERADOS.find((s) => s.id === id);

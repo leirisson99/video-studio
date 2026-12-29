@@ -33,6 +33,11 @@ function gravar(a: Arquivo, raiz: string) {
   renameSync(f + ".tmp", f);
 }
 
+/** Efeitos que a própria pessoa desligou (diferente dos que já nascem desligados). */
+export function efeitosRecusados(raiz = process.cwd()): string[] {
+  return Object.entries(ler(raiz).ajustes).filter(([, a]) => a.ativo === false).map(([id]) => id);
+}
+
 /** Catálogo padrão + efeitos da pessoa, já com os ajustes dela (valores e ligado/desligado). */
 export function listarEfeitos(raiz = process.cwd()): Efeito[] {
   const a = ler(raiz);

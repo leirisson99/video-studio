@@ -249,7 +249,7 @@ export async function renderizar(slug: string, opts: { rascunho: boolean }) {
   console.log(`Renderizando (${opts.rascunho ? "rascunho" : "qualidade final"})…`);
   if (tipografia) {
     if (quadroDoEpisodio(slug).largura > quadroDoEpisodio(slug).altura) throw new Error("A tipografia mista só existe em retrato. Mude o formato do episódio ou volte à montagem padrão.");
-    await renderizarTipografia(slug, saida);
+    await renderizarTipografia(slug, saida, opts);
   } else {
     const r = spawnSync("npx", ["--yes", `hyperframes@${VERSAO_HYPERFRAMES}`, "render", "--quality", opts.rascunho ? "draft" : "delivery", "-o", saida], {
       cwd: projeto,

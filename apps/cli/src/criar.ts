@@ -36,10 +36,7 @@ export async function criar(slug: string, brutoArg: string, o: { referencia?: st
     salvarEpisodio(ep);
   }
 
-  if (estiloId && montagemDaReferencia(estiloId) === "tipografia") {
-    if (existsSync(resolve("modelos/rvm.onnx"))) salvarTipografia(slug, { montagem: "tipografia" });
-    else console.warn("⚠ A tipografia mista não está instalada (bash scripts/tipografia/instalar.sh). O vídeo sai na montagem padrão.");
-  }
+  if (estiloId && montagemDaReferencia(estiloId) === "tipografia") salvarTipografia(slug, { montagem: "tipografia" });
 
   passo("Editando o vídeo");
   // o estilo vale só para este vídeo: o que estava ativo continua ativo

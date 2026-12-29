@@ -112,17 +112,18 @@ Liga o sistema ao Claude Code (plugin com `/videos-studio:abrir`, `:status`, `:e
 
 ## Tipografia mista
 
-Segunda forma de montar um episódio: blocos de texto com tamanhos misturados e uma palavra-chave gigante, que
-entram e saem com borrão, podendo passar por trás da pessoa; opcionalmente o fundo é trocado por uma cor.
+Segunda forma de montar um episódio: blocos de texto com tamanhos misturados e uma palavra-chave gigante. Roda no
+mesmo motor do resto do app (HyperFrames) e segue um **plano de edição**: para cada momento o Claude escolhe o texto,
+o movimento de câmera, a transição e o som, usando a biblioteca de efeitos (o que você desligar lá não entra).
 
 ```bash
-bash scripts/tipografia/instalar.sh                      # uma vez: dependências, fonte Inter e modelo (GPL-3.0)
-pnpm videos montagem <slug> tipografia --fundo original  # ou uma cor, ex.: #b5592b
+pnpm videos montagem <slug> tipografia --fundo original  # ou uma cor, ex.: #b5592b (recorta a pessoa; demora)
+pnpm videos blocos <slug>                                # refaz o plano de edição
 pnpm videos renderizar <slug> --rascunho
 ```
 
-Na interface: aba Formato do episódio, em **Montagem**. Em Estilos, **Gerar guia detalhado** descreve a
-referência a partir dos quadros. Só existe em retrato; o render usa a CPU e leva minutos.
+A fonte é a Inter Display ExtraBold, se estiver em `modelos/InterDisplay-ExtraBold.ttf`; senão, Montserrat.
+Só existe em retrato.
 
 ## O editor aprende
 

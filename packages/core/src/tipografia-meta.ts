@@ -1,8 +1,15 @@
 import { z } from "zod";
 
-/** Montagem "tipografia mista": blocos de texto com tamanhos misturados por cima (ou por trás) da pessoa. */
+export const CAMERAS_DO_PLANO = ["normal", "perto", "aproximar", "afastar", "impacto", "abertura"] as const;
+export type Camera = (typeof CAMERAS_DO_PLANO)[number];
+export const SONS_DO_PLANO = ["nenhum", "pop", "whoosh", "clique", "ding", "subida", "batida"] as const;
+
+/** Montagem "tipografia mista": cada bloco é um momento do plano de edição (texto, câmera, transição e som). */
 export const BlocoDeTextoSchema = z.object({
   posicao: z.enum(["baixo", "centro", "topo"]),
+  camera: z.enum(CAMERAS_DO_PLANO).default("normal"),
+  transicao: z.enum(["nenhuma", "wipe", "glitch"]).default("nenhuma"),
+  som: z.enum(SONS_DO_PLANO).default("nenhum"),
   /** O texto passa por trás da pessoa. */
   atras: z.boolean(),
   /** `t` em segundos do vídeo já cortado; papel: s apoio, m frase, k palavra-chave. */
@@ -23,7 +30,6 @@ export type Tipografia = z.infer<typeof TipografiaSchema>;
 
 /** Preferências de render aprendidas com o feedback; valem para todos os episódios. */
 export const AjustesSchema = z.object({
-  contorno: z.number().min(0).max(15).default(7),
   escala: z.number().min(0.7).max(1.3).default(1),
   posicao: z.enum(["auto", "acima", "baixo"]).default("auto"),
   escurecer: z.number().min(0).max(1).default(0.2),

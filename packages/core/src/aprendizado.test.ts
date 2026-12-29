@@ -12,9 +12,9 @@ describe("aprendizado", () => {
   it("guarda os ajustes e recusa valor fora da faixa", () => {
     const raiz = mkdtempSync(join(tmpdir(), "aj-"));
     try {
-      expect(lerAjustes(raiz).contorno).toBe(7);
-      salvarAjustes({ contorno: 9 }, raiz);
-      expect(lerAjustes(raiz)).toMatchObject({ contorno: 9, escala: 1 });
+      expect(lerAjustes(raiz).escurecer).toBe(0.2);
+      salvarAjustes({ escurecer: 0.4 }, raiz);
+      expect(lerAjustes(raiz)).toMatchObject({ escurecer: 0.4, escala: 1 });
       expect(() => salvarAjustes({ escala: 5 }, raiz)).toThrow();
     } finally {
       rmSync(raiz, { recursive: true, force: true });

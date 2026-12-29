@@ -10,7 +10,7 @@ import { lerEpisodio, workspacePaths } from "./workspace.js";
 /**
  * O editor aprende a cada episódio. Três fontes: o que a pessoa escreve de feedback, o que ela muda no plano
  * e os problemas que o próprio render detecta. Regras em texto vão para a Memória (a pessoa vê, edita e desliga);
- * o que é do render (contorno, tamanho, posição) vira ajuste numérico, porque uma frase não muda o render.
+ * o que é do render (tamanho, posição) vira ajuste numérico, porque uma frase não muda o render.
  */
 
 const pasta = (raiz: string) => join(workspacePaths(raiz).raiz, "memoria");
@@ -56,7 +56,6 @@ const RespostaSchema = z.object({
   regras: z.array(z.object({ texto: z.string().describe("frase curta, no imperativo, em português"), categoria: z.enum(CATEGORIAS) })).max(5),
   desativar: z.array(z.string()).describe("ids de regras que este feedback contradiz"),
   ajustes: z.object({
-    contorno: z.number().min(0).max(15).nullable(),
     escala: z.number().min(0.7).max(1.3).nullable(),
     posicao: z.enum(["auto", "acima", "baixo"]).nullable(),
     escurecer: z.number().min(0).max(1).nullable(),
@@ -78,7 +77,6 @@ export async function registrarFeedback(slug: string, texto: string, raiz = proc
 ${feedback}
 
 ## Ajustes atuais do render (devolva só os que o feedback pede para mudar; os outros null)
-- contorno: ${atuais.contorno} (pixels que a borda do recorte da pessoa encolhe; maior = menos contorno claro do fundo antigo; demais come cabelo e dedos)
 - escala: ${atuais.escala} (tamanho dos textos)
 - posicao: ${atuais.posicao} ("acima" = textos sempre acima da cabeça; "baixo" = abaixo do queixo; "auto" = o editor decide)
 - escurecer: ${atuais.escurecer} (escurecimento da base da imagem)

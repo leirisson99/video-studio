@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { lerPerfil, listarEstilos } from "@videos-studio/core";
+import { lerPerfil, listarEstilos, pastaRoteiros } from "@videos-studio/core";
 import { Pagina } from "@/components/Painel";
 import { NovoEpisodio } from "@/components/episodio/NovoEpisodio";
 import { listarPasta } from "@/lib/biblioteca";
@@ -23,14 +23,15 @@ function pastasDeTakes() {
     .filter((p) => p.n > 0);
 }
 
-export default function PaginaNovoEpisodio() {
+export default async function PaginaNovoEpisodio({ searchParams }: { searchParams: Promise<{ roteiro?: string; estilo?: string }> }) {
+  const { roteiro, estilo } = await searchParams;
   const perfil = lerPerfil(RAIZ);
   const pastas = pastasDeTakes();
   const brutos = listarPasta("bruto").filter((i) => i.tipo === "video" && !i.caminho.includes("/")).map((i) => ({ nome: i.nome, caminho: join(paths().raiz, "bruto", i.caminho), tamanho: i.tamanho })).concat(pastas.map(({ n: _n, ...p }) => p));
   const estilos = listarEstilos(RAIZ).map((e) => ({ id: e.id, nome: e.nome, resumo: e.descricao?.resumo ?? "", ativo: e.ativo }));
   return (
     <Pagina titulo="Novo episódio" subtitulo="Escolha o roteiro, o bruto e um estilo. O sistema transcreve, corta silêncios e erros, monta texto e legendas e gera a prévia sozinho.">
-      <NovoEpisodio roteiros={roteirosDaPasta(perfil?.pastaRoteiros)} brutos={brutos} estilos={estilos} />
+      <NovoEpisodio estiloInicial={estilos.some((e) => e.id === estilo) ? estilo : undefined} roteiroInicial={roteiro && roteiro.startsWith(pastaRoteiros(RAIZ)) && existsSync(roteiro) ? roteiro : ""} roteiros={[...roteirosDaPasta(pastaRoteiros(RAIZ)), ...roteirosDaPasta(perfil?.pastaRoteiros)]} brutos={brutos} estilos={estilos} />
     </Pagina>
   );
 }

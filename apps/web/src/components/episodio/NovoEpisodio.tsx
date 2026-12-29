@@ -6,6 +6,10 @@ import { iniciarEpisodioAction } from "@/app/actions-novo-episodio";
 import { Videomaker } from "./Videomaker";
 
 interface Props {
+  /** Roteiro já escolhido (vindo do Roteirista). */
+  roteiroInicial?: string;
+  /** Estilo já escolhido (vindo de Estilos → Copiar estilo). */
+  estiloInicial?: string;
   roteiros: { nome: string; caminho: string }[];
   brutos: { nome: string; caminho: string; tamanho: number }[];
   estilos: { id: string; nome: string; resumo: string; ativo: boolean }[];
@@ -25,29 +29,96 @@ const PASSOS: { etapa: Etapa; rotulo: string; ajuda: string }[] = [
 const campo = "w-full rounded-lg border border-borda bg-fundo px-3 py-2 text-sm outline-none focus:border-destaque";
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.ceil(b / 1e6)} MB`);
 
-function Escolha({ rotulo, itens, valor, aoMudar, manual, ajuda }: { rotulo: string; itens: { nome: string; caminho: string; extra?: string }[]; valor: string; aoMudar: (v: string) => void; manual: string; ajuda: string }) {
-  const [outro, setOutro] = useState(itens.length === 0);
+interface ApiDesktop { escolher: (tipo: "roteiro" | "video" | "pasta") => Promise<string | null>; caminhoDoArquivo: (f: File) => string }
+declare global { interface Window { videosStudioDesktop?: ApiDesktop } }
+
+const nomeDe = (c: string) => c.split(/[\\/]/).filter(Boolean).pop() ?? c;
+const pastaDe = (c: string) => c.split(/[\\/]/).slice(0, -1).join("/") || "/";
+
+/** Escolha de arquivo por clique (janela nativa do app desktop) ou arraste; no navegador, lista da biblioteca ou caminho digitado. */
+function Escolha({ rotulo, tipo, itens, valor, aoMudar, ajuda, extensoes, manual }: { rotulo: string; tipo: "roteiro" | "bruto"; itens: { nome: string; caminho: string; extra?: string }[]; valor: string; aoMudar: (v: string) => void; ajuda: string; extensoes: RegExp; manual: string }) {
+  const [desktop, setDesktop] = useState(false);
+  const [mais, setMais] = useState(false);
+  const [sobre, setSobre] = useState(false);
+  const [aviso, setAviso] = useState("");
+  useEffect(() => setDesktop(!!window.videosStudioDesktop), []);
+
+  const escolher = async (t: "roteiro" | "video" | "pasta") => {
+    const c = await window.videosStudioDesktop?.escolher(t);
+    if (c) { setAviso(""); aoMudar(c); }
+  };
+  const soltar = (e: React.DragEvent) => {
+    e.preventDefault();
+    setSobre(false);
+    const f = e.dataTransfer.files[0];
+    const api = window.videosStudioDesktop;
+    if (!f || !api) return;
+    const c = api.caminhoDoArquivo(f);
+    const ext = /\.[^./\\]+$/.test(c);
+    if (ext && !extensoes.test(c)) return setAviso(tipo === "roteiro" ? "Esse arquivo não parece um roteiro (.md ou .txt)." : "Esse arquivo não parece um vídeo (mp4, mov, webm ou mkv).");
+    setAviso("");
+    aoMudar(c);
+  };
+  const pasta = valor && !extensoes.test(valor);
+
   return (
     <div>
       <label className="text-xs font-medium text-zinc-300">{rotulo}</label>
-      {!outro && itens.length > 0 ? (
-        <select value={valor} onChange={(e) => (e.target.value === "__outro" ? (setOutro(true), aoMudar("")) : aoMudar(e.target.value))} className={`${campo} mt-1`}>
-          <option value="">Escolha…</option>
-          {itens.map((i) => <option key={i.caminho} value={i.caminho}>{i.nome}{i.extra ? ` · ${i.extra}` : ""}</option>)}
-          <option value="__outro">Outro arquivo (digitar o caminho)…</option>
-        </select>
-      ) : (
-        <input value={valor} onChange={(e) => aoMudar(e.target.value)} placeholder={manual} className={`${campo} mt-1 font-mono`} />
+      <div
+        role={desktop ? "button" : undefined}
+        tabIndex={desktop ? 0 : undefined}
+        onClick={() => desktop && escolher(tipo === "roteiro" ? "roteiro" : "video")}
+        onKeyDown={(e) => desktop && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), escolher(tipo === "roteiro" ? "roteiro" : "video"))}
+        onDragOver={(e) => { if (desktop) { e.preventDefault(); setSobre(true); } }}
+        onDragLeave={() => setSobre(false)}
+        onDrop={soltar}
+        className={`mt-1 flex min-h-24 items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3 transition ${valor ? "border-emerald-500/40 bg-emerald-500/5" : sobre ? "border-destaque bg-destaque/10" : "border-borda bg-painel"} ${desktop ? "cursor-pointer hover:border-destaque" : ""}`}
+      >
+        <span className={`grid size-10 shrink-0 place-items-center rounded-lg text-lg ${valor ? "bg-emerald-500/20 text-emerald-300" : "bg-white/5 text-zinc-400"}`}>{valor ? "✓" : tipo === "roteiro" ? "📄" : "🎬"}</span>
+        <div className="min-w-0 flex-1">
+          {valor ? (
+            <>
+              <p className="truncate text-sm font-semibold">{nomeDe(valor)}{pasta ? "/ (pasta com takes)" : ""}</p>
+              <p className="truncate text-[11px] text-zinc-500">{pastaDe(valor)}</p>
+            </>
+          ) : desktop ? (
+            <>
+              <p className="text-sm font-semibold">Clique para escolher {tipo === "roteiro" ? "o roteiro" : "o vídeo"}</p>
+              <p className="text-[11px] text-zinc-500">ou arraste o arquivo para cá</p>
+            </>
+          ) : (
+            <p className="text-sm text-zinc-400">Escolha na lista ou digite o caminho abaixo.</p>
+          )}
+        </div>
+        {valor && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); aoMudar(""); }} className="shrink-0 rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-zinc-100">Remover</button>
+        )}
+      </div>
+      {aviso && <p className="mt-1 text-[11px] text-red-300">{aviso}</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-500">
+        {desktop && tipo === "bruto" && <button type="button" onClick={() => escolher("pasta")} className="text-destaque hover:underline">Escolher pasta com vários takes</button>}
+        <button type="button" onClick={() => setMais((m) => !m)} className="hover:text-zinc-300">{mais ? "Ocultar outras opções" : itens.length ? "Escolher da biblioteca ou digitar o caminho" : "Digitar o caminho"}</button>
+      </div>
+      {(mais || !desktop) && (
+        <div className="mt-2 space-y-2">
+          {itens.length > 0 && (
+            <select value={itens.some((i) => i.caminho === valor) ? valor : ""} onChange={(e) => aoMudar(e.target.value)} className={campo}>
+              <option value="">Da biblioteca…</option>
+              {itens.map((i) => <option key={i.caminho} value={i.caminho}>{i.nome}{i.extra ? ` · ${i.extra}` : ""}</option>)}
+            </select>
+          )}
+          <input value={valor} onChange={(e) => aoMudar(e.target.value)} placeholder={manual} className={`${campo} font-mono`} />
+        </div>
       )}
       <p className="mt-1 text-[11px] text-zinc-600">{ajuda}</p>
     </div>
   );
 }
 
-export function NovoEpisodio({ roteiros, brutos, estilos }: Props) {
-  const [roteiro, setRoteiro] = useState("");
+export function NovoEpisodio({ roteiros, brutos, estilos, roteiroInicial = "", estiloInicial }: Props) {
+  const [roteiro, setRoteiro] = useState(roteiroInicial);
   const [bruto, setBruto] = useState("");
-  const [estilo, setEstilo] = useState<string | null>(estilos.find((e) => e.ativo)?.id ?? null);
+  const [estilo, setEstilo] = useState<string | null>(estiloInicial ?? estilos.find((e) => e.ativo)?.id ?? null);
   const [formato, setFormato] = useState<"retrato" | "paisagem" | null>(null);
   const [slug, setSlug] = useState<string | null>(null);
   const [erro, setErro] = useState("");
@@ -57,8 +128,8 @@ export function NovoEpisodio({ roteiros, brutos, estilos }: Props) {
   return (
     <div className="space-y-6">
       <div className="grid gap-5 md:grid-cols-2">
-        <Escolha rotulo="1. Roteiro" itens={roteiros} valor={roteiro} aoMudar={setRoteiro} manual="/caminho/para/Roteiro 1.md" ajuda={roteiros.length ? "Da sua pasta de roteiros." : "Cole o caminho do arquivo .md do roteiro."} />
-        <Escolha rotulo="2. Vídeo bruto" itens={brutos.map((b) => ({ nome: b.nome, caminho: b.caminho, extra: b.tamanho ? mb(b.tamanho) : undefined }))} valor={bruto} aoMudar={setBruto} manual="/caminho/para/gravacao.mp4 ou /pasta/com/takes" ajuda={brutos.length ? "Da sua biblioteca. O original nunca é alterado." : "Cole o caminho do vídeo (ou de uma pasta com os takes) ou envie para a Biblioteca antes. O original nunca é alterado."} />
+        <Escolha rotulo="1. Roteiro" tipo="roteiro" extensoes={/\.(md|txt)$/i} itens={roteiros} valor={roteiro} aoMudar={setRoteiro} manual="/caminho/para/Roteiro 1.md" ajuda="Arquivo .md (ou .txt) com os blocos do roteiro." />
+        <Escolha rotulo="2. Vídeo bruto" tipo="bruto" extensoes={/\.(mp4|mov|webm|mkv)$/i} itens={brutos.map((b) => ({ nome: b.nome, caminho: b.caminho, extra: b.tamanho ? mb(b.tamanho) : undefined }))} valor={bruto} aoMudar={setBruto} manual="/caminho/para/gravacao.mp4 ou /pasta/com/takes" ajuda="O original nunca é alterado; o app trabalha numa cópia." />
       </div>
 
       <section>

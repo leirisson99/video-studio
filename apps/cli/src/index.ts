@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { connect as netConnect } from "node:net";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -215,16 +216,31 @@ program
     }
   });
 
+/** O IPv6 de algumas redes não responde: o pip tenta o IPv6 primeiro em cada pedido e parece travado. Aqui detectamos e forçamos IPv4. */
+function ipv6Responde(host = "pypi.org"): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = netConnect({ host, port: 443, family: 6, timeout: 3000 });
+    s.once("connect", () => { s.destroy(); resolve(true); });
+    s.once("timeout", () => { s.destroy(); resolve(false); });
+    s.once("error", () => resolve(false));
+  });
+}
+const PIP_IPV4 = "import socket, sys\nfrom pip._vendor.urllib3.util import connection\nconnection.allowed_gai_family = lambda: socket.AF_INET\nfrom pip._internal.cli.main import main\nsys.exit(main(sys.argv[1:]))";
+
 program
   .command("instalar-whisper")
   .description("Cria o .venv e instala o faster-whisper")
-  .action(() => {
+  .option("--ipv4", "força IPv4 no pip (use se a instalação parecer travada)")
+  .action(async (o: { ipv4?: boolean }) => {
     if (!existsSync(VENV_PYTHON)) {
       const py = process.platform === "win32" ? "python" : "python3";
       const v = spawnSync(py, ["-m", "venv", join(RAIZ_REPO, ".venv")], { stdio: "inherit" });
       if (v.status !== 0) throw new Error("Falhou ao criar o venv. Instale Python 3.10+ (no Linux: sudo apt install python3-venv).");
     }
-    const i = spawnSync(VENV_PYTHON, ["-m", "pip", "install", "--upgrade", "faster-whisper", "av>=14,<17"], { stdio: "inherit" });
+    const ipv4 = o.ipv4 || !(await ipv6Responde());
+    if (ipv4 && !o.ipv4) console.log("O IPv6 desta rede não responde; vou instalar usando IPv4 (senão o pip fica parado).");
+    const pacotes = ["install", "--upgrade", "faster-whisper", "av>=14,<17"];
+    const i = ipv4 ? spawnSync(VENV_PYTHON, ["-c", PIP_IPV4, ...pacotes], { stdio: "inherit" }) : spawnSync(VENV_PYTHON, ["-m", "pip", ...pacotes], { stdio: "inherit" });
     if (i.status !== 0) throw new Error("Falhou ao instalar o faster-whisper.");
     console.log(whisperDisponivel() ? "faster-whisper instalado." : "Instalação terminou, mas o import falhou.");
   });

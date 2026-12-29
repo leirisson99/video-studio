@@ -46,7 +46,7 @@ Node 20+, pnpm, ffmpeg, Chrome/Chromium e o [Claude Code](https://docs.claude.co
 git clone https://github.com/leirisson99/video-studio.git
 cd video-studio
 pnpm install
-pnpm videos instalar-whisper  # cria o .venv e instala o faster-whisper (transcrição local; só na 1ª vez)
+pnpm videos instalar-whisper  # cria o .venv e instala o faster-whisper (transcrição local; só na 1ª vez). Se o IPv6 da sua rede não responde, ele usa IPv4 sozinho (ou force com --ipv4)
 pnpm videos doctor            # confere dependências
 pnpm videos setup             # cria workspace/, perfil e CLAUDE.md
 pnpm videos episodio caminho/roteiro.md caminho/takes/   # do bruto ao checkpoint de aprovação

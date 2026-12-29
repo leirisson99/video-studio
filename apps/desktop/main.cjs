@@ -350,6 +350,22 @@ async function abrir() {
     return null;
   });
 
+  const deServidorLocal = (e) => !!e.senderFrame && /^http:\/\/(localhost|127\.0\.0\.1):\d+\//.test(e.senderFrame.url);
+  let ultimaPasta = require("node:os").homedir();
+  ipcMain.handle("desktop:escolher", async (e, tipo) => {
+    if (!deServidorLocal(e)) return null;
+    const cfg = {
+      roteiro: { title: "Escolha o roteiro", properties: ["openFile"], filters: [{ name: "Roteiro (.md, .txt)", extensions: ["md", "txt"] }, { name: "Todos", extensions: ["*"] }] },
+      video: { title: "Escolha o vídeo bruto", properties: ["openFile"], filters: [{ name: "Vídeo", extensions: ["mp4", "mov", "webm", "mkv"] }, { name: "Todos", extensions: ["*"] }] },
+      pasta: { title: "Escolha a pasta com os takes", properties: ["openDirectory"] },
+    }[tipo];
+    if (!cfg) return null;
+    const r = await dialog.showOpenDialog(janela, { ...cfg, defaultPath: ultimaPasta });
+    if (r.canceled || !r.filePaths[0]) return null;
+    ultimaPasta = tipo === "pasta" ? r.filePaths[0] : path.dirname(r.filePaths[0]);
+    return r.filePaths[0];
+  });
+
   let idTeste = process.env.VIDEOS_DESKTOP_PROJETO;
   if (process.env.VIDEOS_DESKTOP_CRIAR) {
     const r = criarProjeto(process.env.VIDEOS_DESKTOP_CRIAR);
@@ -360,7 +376,9 @@ async function abrir() {
     if (idTeste) await abrirProjeto(idTeste);
     else await telaDeProjetos();
     if (TESTE) {
+      if (idTeste && process.env.VIDEOS_DESKTOP_ROTA && urlBase) await wc.loadURL(urlBase + process.env.VIDEOS_DESKTOP_ROTA);
       await esperar(idTeste ? 2500 : 1200);
+      for (let q = 1; q <= Number(process.env.VIDEOS_DESKTOP_QUADROS || 0); q++) { fs.writeFileSync(`${TESTE}.q${q}.png`, (await wc.capturePage()).toPNG()); await esperar(Number(process.env.VIDEOS_DESKTOP_INTERVALO || 700)); }
       fs.writeFileSync(TESTE, (await wc.capturePage()).toPNG());
       fs.writeFileSync(TESTE + ".barra.png", (await barra.webContents.capturePage()).toPNG());
       app.quit();

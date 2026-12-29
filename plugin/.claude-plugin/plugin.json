@@ -1,0 +1,6 @@
+{
+  "name": "videos-studio",
+  "description": "Edição de vídeos curtos e carrosséis, rodando local: acompanhe episódios, crie e exporte carrosséis e abra a interface direto do Claude.",
+  "version": "0.1.0",
+  "keywords": ["video", "reels", "carrossel", "edicao"]
+}

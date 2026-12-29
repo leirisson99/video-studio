@@ -1,0 +1,11 @@
+{
+  "name": "videos-studio",
+  "owner": { "name": "Videos Studio" },
+  "plugins": [
+    {
+      "name": "videos-studio",
+      "source": "./plugin",
+      "description": "Edição de vídeos curtos e carrosséis, rodando local, direto do Claude."
+    }
+  ]
+}

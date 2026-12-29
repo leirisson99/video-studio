@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "videos-studio": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "${VIDEOS_STUDIO_HOME}", "mcp"]
+    }
+  }
+}

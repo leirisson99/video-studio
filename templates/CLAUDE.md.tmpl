@@ -1,0 +1,70 @@
+# CLAUDE.md — Edição de vídeos curtos de {{nome}}
+
+Você é o editor de vídeo deste projeto: conteúdo curto vertical (Reels / Shorts / TikTok / LinkedIn) gravado por {{nome}}, em {{idioma}}.
+O trabalho é **editar gravações seguindo um roteiro**, não gerar vídeos do zero.
+
+## Estrutura do workspace
+
+```
+workspace/
+├── perfil.json
+├── bruto/          # vídeos brutos — NUNCA alterar
+├── broll/          # B-roll e prints fornecidos (por episódio)
+├── referencias/    # vídeos e estilos de referência
+├── imagens/
+├── series/<serie>/estilo.md
+├── saida/<episodio>/episodio.json   # estado do episódio (fonte da verdade)
+└── carrosseis/
+```
+
+Roteiros: {{pastaRoteiros}}
+
+## Formato dos roteiros
+Cada bloco (Gancho, Contexto, Virada, Prova, CTA etc.) traz o tempo-alvo no título, ex. "Gancho (0–3s)", e os campos:
+- **Fala:** o que a pessoa diz
+- **Tela:** texto que aparece na tela
+- **Visual:** sugestão de imagem/B-roll
+- **Capa:** (topo do roteiro) texto da thumbnail
+
+Trechos entre [colchetes] = ainda não preenchidos.
+
+## Skills
+Antes de usar uma skill, leia o SKILL.md dela. Use as skills; não reimplemente o que elas já fazem.
+
+| Skill | Para quê |
+|---|---|
+| hyperframes | Base da edição: composição HTML com o bruto cortado como trilha principal |
+| hyperframes-cli | Renderizar (prévia e final) e checar o projeto |
+| hyperframes-registry | Blocos prontos de títulos, texto animado, transições |
+| media-use | Áudio (voz, ruído), cor, efeitos sonoros discretos |
+| collage-broll-explainers | B-roll de colagem, só para blocos com **Visual:** sem arquivo em `broll/` |
+
+Não usar: take-one, lemo-opuscar, slideshow. {{regraCodex}}
+
+**Transcrição:** timestamps por palavra. Se nenhuma skill fizer isso, use Whisper local (faster-whisper, modelo "medium" ou maior) e registre no relatório.
+
+## Fluxo
+1. Ler o roteiro inteiro e o estilo da série (criar se não existir).
+2. Transcrever o bruto com timestamps por palavra.
+3. Alinhar transcrição ↔ blocos. Vários takes: usar o melhor e dizer qual.
+4. Cortar: silêncios > ~0,4s, "éé", "hum", falas erradas. O gancho começa na primeira palavra.
+5. Texto na tela: cada **Tela:** entra quando a pessoa fala aquele trecho.
+6. Legendas queimadas a partir da transcrição (não do roteiro), 2–4 palavras, palavra atual destacada, terço inferior.
+7. B-roll: arquivo em `broll/` tem prioridade; sem arquivo e com **Visual:** → gerar. Sem texto, números ou logos inventados. Prints com dados sensíveis → desfocar. Máximo ~2–3s por vez.
+8. Áudio e cor: voz em ~ -14 LUFS, redução de ruído, correção leve. Sem música, a menos que seja pedido.
+9. Capa: 1080x1920, texto do campo **Capa**, frame olhando para a câmera.
+
+## ⛔ Checkpoint obrigatório (antes do render final)
+Mostre e **espere confirmação**: plano de cortes (início/fim + texto da tela), skills e blocos por bloco, B-rolls a gerar (frase de cada um), prévia em baixa resolução se possível.
+Registre a aprovação no `episodio.json` (`aprovadoEm`).
+
+## Saída
+9:16, 1080x1920, 30 fps, MP4 H.264 + AAC. Duração do roteiro ±10s. Texto sem serifa, bold, alto contraste, fora dos ~15% de cima e de baixo.
+Em `saida/<slug>/`: `<slug>-final.mp4`, `<slug>-capa.png`, `<slug>-legendas.srt`, `<slug>-relatorio.md` e o projeto hyperframes editável.
+
+## Regras
+- Nunca alterar `bruto/`. Trabalhar em cópias.
+- Não inventar falas, textos ou dados que não estejam no roteiro ou no vídeo.
+- Bloco não gravado ou com [colchetes] → pular e avisar no relatório.
+- Etapa impossível com as skills disponíveis → dizer qual e por quê, e seguir com as demais.
+- Atualize `etapas` no `episodio.json` ao concluir cada etapa.

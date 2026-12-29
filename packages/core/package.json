@@ -1,0 +1,30 @@
+{
+  "name": "@videos-studio/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./carrossel": "./src/carrossel.ts",
+    "./skills-meta": "./src/skills-meta.ts",
+    "./memoria-meta": "./src/memoria-meta.ts",
+    "./estilo-meta": "./src/estilo-meta.ts",
+    "./efeitos-meta": "./src/efeitos-meta.ts",
+    "./calendario-meta": "./src/calendario-meta.ts",
+    "./formato-meta": "./src/formato-meta.ts",
+    "./calendario-ia-meta": "./src/calendario-ia-meta.ts",
+    "./conexoes-meta": "./src/conexoes-meta.ts",
+    "./edicao-ia-meta": "./src/edicao-ia-meta.ts",
+    "./estilo-visual-meta": "./src/estilo-visual-meta.ts",
+    "./videomaker-meta": "./src/videomaker-meta.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.24.0",
+    "zod-to-json-schema": "^3.25.2",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  }
+}

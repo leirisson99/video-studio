@@ -1,0 +1,15 @@
+{
+  "name": "@videos-studio/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "videos": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "echo \"sem testes ainda\""
+  },
+  "dependencies": {
+    "@videos-studio/core": "workspace:*",
+    "commander": "^12.1.0"
+  }
+}

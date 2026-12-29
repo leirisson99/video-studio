@@ -1,1 +1,66 @@
-# video-studio
+# videos-studio
+
+Sistema local para editar vídeos curtos (Reels, Shorts, TikTok, LinkedIn) e criar carrosséis com o Claude, a partir das suas gravações e roteiros. Tudo roda na sua máquina.
+
+> Em desenvolvimento. Tudo roda local; o Claude é usado pela sua própria conta do Claude Code (cada pedido custa centavos; os valores aparecem na interface). O vídeo bruto original nunca é alterado.
+
+## O que ele faz
+- **Novo episódio em um clique:** roteiro + bruto (um vídeo ou uma pasta de takes) viram transcrição palavra por palavra, plano de cortes (sem silêncios, "éé", erros e repetições), legendas, texto na tela, capa e prévia.
+- **Videomaker:** um chat em que o Claude pergunta o que você quer do vídeo (intuito, público, tom, ritmo) e propõe um briefing. Nada é aplicado sem o seu aceite.
+- **Estilo de referência:** aprende o ritmo e o visual de um vídeo que você gosta e aplica a cada episódio.
+- **Editor de vídeo** estilo CapCut (linha do tempo, camadas, texto atrás da pessoa, sons, biblioteca de efeitos) e **"Pedir ao Claude"** para refinar os cortes, com um ponteiro mostrando o que ele faz na tela.
+- **Carrosséis** (texto com IA, ilustrações sem texto, exportação PNG/PDF), **calendário** de postagens, **memória** do editor, **skills** e **conexões MCP** opcionais.
+- **B-roll seu, com desfoque de dados sensíveis:** imagens e clipes de `broll/` entram nos blocos com "Visual"; nos prints, nomes, e-mails e tokens saem desfocados.
+- **Checkpoint obrigatório:** você revisa o plano e a prévia e aprova antes do render final. Nenhuma ferramenta, nem a do Claude, aprova ou renderiza o final por você.
+
+Alguns efeitos (parallax, match cut, track matte, wipe, glitch) são aproximações honestas e vêm desligados por padrão. Ainda não existem: B-roll gerado a partir de frase, música, outras fontes além da Montserrat, desfoque de dados sensíveis em vídeos (só em imagens) e postagem automática.
+
+## Requisitos
+Node 20+, pnpm, ffmpeg, Chrome/Chromium e o [Claude Code](https://docs.claude.com/claude-code) logado na sua conta.
+
+## Começando
+```bash
+pnpm install
+pnpm videos doctor            # confere dependências
+pnpm videos setup             # cria workspace/, perfil e CLAUDE.md
+pnpm videos episodio caminho/roteiro.md caminho/takes/   # do bruto ao checkpoint de aprovação
+pnpm videos status ep01-tema
+pnpm ui                       # abre a interface local (http://localhost:3100); compila na 1ª vez. Opções: --porta, --dev, --build, --sem-abrir
+```
+
+### Carrosséis
+```bash
+pnpm videos carrossel criar "Meu tema" --tema "do que fala" --slides 7   # rascunho com o Claude
+pnpm videos carrossel criar "Meu tema" --em-branco                       # só a estrutura
+pnpm videos carrossel mostrar meu-tema                                   # slides e avisos
+pnpm videos carrossel exportar meu-tema                                  # PNG + PDF em workspace/carrosseis/meu-tema/saida/
+pnpm videos carrossel listar
+```
+O rascunho usa só o que está no tema ou no roteiro (`--roteiro arquivo.md`) e deve ser revisado; imagens e layouts (topo, tela cheia, exemplo) são escolhidos na interface.
+
+Seus vídeos, roteiros e saídas ficam em `workspace/`, que nunca é versionado.
+
+Detalhes de cada tela em [apps/web/README.md](apps/web/README.md) e a arquitetura em [docs/arquitetura.md](docs/arquitetura.md).
+
+## Licença
+MIT
+
+## Usar pelo Claude (plugin e MCP)
+
+```bash
+pnpm videos plugin   # mostra os comandos exatos para o seu computador
+```
+
+Liga o sistema ao Claude Code (plugin com `/videos-studio:abrir`, `:status`, `:episodio`, `:carrossel`) e ao Claude Desktop (servidor MCP). O Claude consegue listar episódios, iniciar um episódio, criar e exportar carrosséis e abrir a interface. **Não** existe ferramenta para aprovar o plano nem para o render final: o checkpoint é sempre seu.
+
+## Formato do vídeo: retrato e paisagem
+
+- **Na interface:** escolha o formato já no *Novo episódio* (ou depois). No editor, a aba **Formato** mostra a sugestão do Claude, deixa você escolher retrato ou paisagem, definir o layout de cada bloco, ver quais gravações de tela e B-rolls existem e clicar em **Aplicar ao vídeo** (refaz o projeto, a capa e a prévia). O render final continua só depois da sua aprovação.
+
+- O formato de saída é **escolha sua**: Retrato 9:16 (padrão) ou Paisagem 16:9 (`videos formato <episodio> --escolher paisagem`).
+- O Claude **sugere** um formato (a partir do tipo de conteúdo e da Memória), mas a sugestão nunca muda o vídeo sozinha.
+- Em paisagem, textos, legendas, B-roll e capa já usam o quadro 1920×1080. O texto atrás da pessoa ainda só funciona em retrato.
+- Em paisagem, cada bloco tem um layout: só a câmera, **dividido** (câmera de um lado, conteúdo do outro) ou **câmera pequena** sobre o conteúdo. O conteúdo vem hoje dos prints e clipes de `broll/` (com desfoque automático de dados sensíveis), durante a janela do B-roll (1 a 3 s).
+- **Gravação de tela junto com a câmera:** ponha o arquivo na mesma pasta dos takes com "tela" (ou "screen") no nome, por exemplo `take1.mp4` e `take1-tela.mp4`. Ela é cortada nos mesmos trechos da câmera e, nos blocos com layout lado a lado, vira o conteúdo do bloco inteiro (no lugar do B-roll). Os arquivos de tela não são tratados como takes e o `bruto/` nunca é alterado.
+  - As duas gravações devem começar juntas. Se a tela começou depois, informe em `saida/<episodio>/tela.json`: `{ "deslocamentos": { "take1.mp4": 0.4 } }` (segundos, positivo = a tela começou depois da câmera).
+  - A gravação de tela não passa pelo desfoque automático de dados sensíveis: confira antes de publicar. O sistema avisa disso a cada montagem.

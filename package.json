@@ -1,0 +1,24 @@
+{
+  "name": "videos-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sistema local para editar vídeos curtos e carrosséis com o Claude, a partir de gravações e roteiros.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "videos": "tsx apps/cli/src/index.ts",
+    "ui": "tsx apps/cli/src/index.ts ui",
+    "mcp": "tsx apps/mcp/src/index.ts",
+    "ui:dev": "pnpm --filter @videos-studio/web dev",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+__pycache__/
+dist/
+*.log
+.DS_Store
+.env
+.env.*
+
+# Dados do usuário: nunca vão para o Git
+workspace/
+.next/
+next-env.d.ts
+*.tsbuildinfo

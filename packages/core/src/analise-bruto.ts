@@ -31,15 +31,17 @@ const RespostaSchema = z.object({
   dicas: z.array(z.string()).max(2).describe("como gravar melhor da próxima vez, frases curtas para quem não entende de vídeo; só o que se vê"),
 });
 
-export interface Medida { alturaDoRosto: number; topoDaCabeca: number; brilho: number }
+export interface Medida { alturaDoRosto: number; topoDaCabeca: number; brilho: number; deitado?: boolean }
 
 /** Dicas que saem de números, não de opinião (função pura). */
 export function dicasMedidas(m: Medida[]): string[] {
   if (!m.length) return [];
   const media = (f: (x: Medida) => number) => m.reduce((s, x) => s + f(x), 0) / m.length;
   const d: string[] = [];
-  if (media((x) => x.alturaDoRosto) > 0.27) d.push("Grave um pouco mais longe da câmera: assim dá para aproximar na edição sem cortar o seu rosto.");
-  if (media((x) => x.topoDaCabeca) < 0.18) d.push("Deixe mais espaço acima da cabeça: é onde entram os textos.");
+  // deitado, o quadro é baixo: o rosto ocupa mais da altura sem estar perto demais
+  const deitado = !!m[0].deitado;
+  if (media((x) => x.alturaDoRosto) > (deitado ? 0.48 : 0.27)) d.push("Grave um pouco mais longe da câmera: assim dá para aproximar na edição sem cortar o seu rosto.");
+  if (media((x) => x.topoDaCabeca) < (deitado ? 0.08 : 0.18)) d.push("Deixe mais espaço acima da cabeça: é onde entram os textos.");
   if (media((x) => x.brilho) < 0.3) d.push("Grave num lugar mais claro, de frente para a luz.");
   return d;
 }
@@ -103,7 +105,7 @@ function folhas(video: string, duracao: number, passo: number, pasta: string, ta
       const grupo = instantes.slice(ini, ini + QUADROS_POR_FOLHA);
       grupo.forEach((t, i) => {
         const rotulo = `drawtext=text='${t.toFixed(1)}s':x=6:y=6:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.8`;
-        ffmpeg(["-y", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale=270:-2,${rotulo}`, join(tmp, `${String(i).padStart(3, "0")}.png`)]);
+        ffmpeg(["-y", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale='if(gt(iw,ih),480,270)':-2,${rotulo}`, join(tmp, `${String(i).padStart(3, "0")}.png`)]);
       });
       const destino = join(pasta, `take${take}-${feitas.length + 1}.png`);
       ffmpeg(["-y", "-framerate", "1", "-i", join(tmp, "%03d.png"), "-frames:v", "1", "-vf", `tile=5x${Math.ceil(grupo.length / 5)}:padding=6:color=magenta`, destino]);
@@ -124,7 +126,8 @@ function medir(video: string): Medida | undefined {
     const media = (f: (b: number[]) => number) => caixas.reduce((s, b) => s + f(b), 0) / caixas.length;
     const px = ffmpeg(["-i", video, "-vf", "fps=1,scale=8:8,format=gray", "-f", "rawvideo", "-"]);
     const brilho = px.length ? px.reduce((s, v) => s + v, 0) / px.length / 255 : 0.5;
-    return { alturaDoRosto: media((b) => b[3]), topoDaCabeca: media((b) => b[1] - 0.48 * b[3]), brilho };
+    const { largura, altura } = sondar(video);
+    return { deitado: largura > altura, alturaDoRosto: media((b) => b[3]), topoDaCabeca: media((b) => b[1] - 0.48 * b[3]), brilho };
   } catch {
     return undefined;
   }

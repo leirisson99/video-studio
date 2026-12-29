@@ -44,3 +44,18 @@ describe("composição da tipografia", () => {
     expect(h).not.toContain("pessoa.webm");
   });
 });
+
+describe("formato deitado", () => {
+  const bloco = { posicao: "topo" as const, camera: "normal" as const, transicao: "nenhuma" as const, som: "nenhum" as const, atras: false, linhas: [{ t: 0, texto: "suporte", papel: "k" as const }] };
+  const q = { largura: 1920, altura: 1080 };
+  const ajustes = { escala: 1, posicao: "auto" as const };
+  it("sem espaço em cima, o texto vai para o lado do rosto", () => {
+    const l = lugarDoTexto(bloco, 80, 900, ajustes, q, { de: 700, ate: 1100 });
+    expect(l.esquerda).toBeGreaterThan(1100);
+    expect(l.esquerda + l.largura).toBeLessThanOrEqual(1920);
+  });
+  it("com espaço, fica acima da cabeça", () => {
+    const l = lugarDoTexto(bloco, 500, 900, ajustes, q, { de: 700, ate: 1100 });
+    expect(l.acima).toBe(true);
+  });
+});

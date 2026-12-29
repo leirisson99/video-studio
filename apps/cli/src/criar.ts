@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
-  criarEpisodio, criarWorkspace, estudarReferencia, lerEpisodio, listarEstilos, montagemDaReferencia, ativarEstilo, pastaRoteiros,
+  criarEpisodio, criarWorkspace, formatoDaGravacao, estudarReferencia, lerEpisodio, listarEstilos, montagemDaReferencia, ativarEstilo, pastaRoteiros,
   roteiroDaFala, salvarEpisodio, salvarTipografia, TranscricaoSchema, workspacePaths,
 } from "@videos-studio/core";
 import { episodio } from "./episodio.js";
@@ -36,6 +36,7 @@ export async function criar(slug: string, brutoArg: string, o: { referencia?: st
     salvarEpisodio(ep);
   }
 
+  await formatoDaGravacao(slug);
   if (estiloId && montagemDaReferencia(estiloId) === "tipografia") salvarTipografia(slug, { montagem: "tipografia" });
 
   passo("Editando o vídeo");

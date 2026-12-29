@@ -34,6 +34,14 @@ export function escolherFormato(slug: string, escolhido: "retrato" | "paisagem" 
   return novo;
 }
 
+/** Fluxo simples: o vídeo sai no formato da gravação (deitada: 1920x1080; em pé: 1080x1920). Não vira regra na Memória. */
+export async function formatoDaGravacao(slug: string, raiz = process.cwd()): Promise<"retrato" | "paisagem"> {
+  const atual = await sugerirFormato(slug, raiz, { semClaude: true });
+  const escolhido = atual.escolhido ?? (pistasDoEpisodio(slug, raiz).bruto === "paisagem" ? "paisagem" : "retrato");
+  writeFileSync(arquivo(slug, raiz), JSON.stringify({ ...atual, escolhido }, null, 2) + "\n");
+  return escolhido;
+}
+
 /**
  * O formato que vale: só o que a pessoa escolheu; sem escolha, retrato (o padrão de sempre).
  * A sugestão do Claude não muda o vídeo sozinha: ela fica à vista até a pessoa aceitar (`escolherFormato`).

@@ -97,7 +97,7 @@ function Gravacoes({ slug, dados }: { slug: string; dados: Dados }) {
   return (
     <div ref={area} className="relative flex flex-col gap-4 sm:flex-row">
       {cursor}
-      <video key={atual.arquivo} autoPlay muted loop playsInline src={`/api/bruto/${slug}/${encodeURIComponent(atual.arquivo)}`} className="mx-auto aspect-[9/16] w-64 shrink-0 rounded-2xl bg-black object-cover" />
+      <video key={atual.arquivo} autoPlay muted loop playsInline src={`/api/bruto/${slug}/${encodeURIComponent(atual.arquivo)}`} className="mx-auto max-h-[455px] w-auto max-w-full shrink-0 self-start rounded-2xl bg-black sm:max-w-[55%]" />
       <ul className="min-w-0 flex-1 space-y-2">
         {dados.takes.map((t, n) => (
           <li key={t.arquivo} data-alvo={`take-${n}`} className={`rounded-lg border px-3 py-2 text-sm ${n === i % dados.takes.length ? "border-destaque bg-painel" : "border-borda text-zinc-500"}`}>
@@ -121,6 +121,7 @@ function Mesa({ slug, dados, edicao, aoTerminar }: { slug: string; dados: Dados;
   const { apontar, clicar, cursor } = useCursor(area);
   const [t, setT] = useState(0);
   const [largura, setLargura] = useState(256);
+  const [formato, setFormato] = useState({ largura: 1080, altura: 1920 });
   const [passo, setPasso] = useState({ indice: -1, ferramenta: null as Ferramenta | null, letras: 0, camera: false, escolhido: "" });
   const [feitos, setFeitos] = useState(0);
   const [acabou, setAcabou] = useState(false);
@@ -212,6 +213,8 @@ function Mesa({ slug, dados, edicao, aoTerminar }: { slug: string; dados: Dados;
     restam -= l.texto.length;
     return { ...l, parcial: texto, visivel: escrevendo ? texto.length > 0 : acabou ? t >= l.t - 0.02 : true };
   });
+  const quadro = edicao?.quadro ?? formato;
+  const deitado = quadro.largura > quadro.altura;
   const ferramenta = FERRAMENTAS.find((f) => f.id === passo.ferramenta);
 
   return (
@@ -223,17 +226,18 @@ function Mesa({ slug, dados, edicao, aoTerminar }: { slug: string; dados: Dados;
         ))}
         <span data-alvo="exportar" className={`rounded-lg border px-3 py-1.5 text-xs ${acabou ? "border-emerald-500 text-emerald-300" : "border-borda text-zinc-300"}`}>Exportar</span>
       </div>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div ref={tela} className="relative mx-auto aspect-[9/16] w-64 shrink-0 overflow-hidden rounded-xl bg-black">
+      <div className={`flex flex-col gap-3 ${deitado ? "" : "sm:flex-row"}`}>
+        <div ref={tela} className={`relative mx-auto shrink-0 overflow-hidden rounded-xl bg-black ${deitado ? "w-full" : "w-64"}`} style={{ aspectRatio: `${quadro.largura} / ${quadro.altura}` }}>
           <style>{`@font-face{font-family:"TipoVivo";src:url("/api/episodio/${slug}/midia/fonte")}`}</style>
-          {/* mesmas coordenadas do render: um quadro de 1080x1920, reduzido para caber */}
-          <div className="absolute left-0 top-0 h-[1920px] w-[1080px] origin-top-left" style={{ transform: `scale(${largura / 1080})`, fontFamily: "TipoVivo, Montserrat, sans-serif", fontWeight: 800 }}>
+          {/* mesmas coordenadas do render, reduzidas para caber */}
+          <div className="absolute left-0 top-0 origin-top-left" style={{ width: quadro.largura, height: quadro.altura, transform: `scale(${largura / quadro.largura})`, fontFamily: "TipoVivo, Montserrat, sans-serif", fontWeight: 800 }}>
             <div className="absolute inset-0 transition-transform duration-150" style={{ transform: `scale(${escala})`, transformOrigin: edicao ? `${edicao.origem.x}px ${edicao.origem.y}px` : "center" }}>
               <video ref={video} muted loop playsInline preload="auto" src={`/api/episodio/${slug}/midia/cortado`} className="absolute max-w-none object-cover"
-                style={v ? { left: v.esquerda, top: v.topo, width: v.largura, height: v.altura } : { left: 0, top: 0, width: 1080, height: 1920 }} />
+                onLoadedMetadata={(e) => { const { videoWidth: w, videoHeight: h } = e.currentTarget; if (w > h) setFormato({ largura: 1920, altura: 1080 }); }}
+                style={v ? { left: v.esquerda, top: v.topo, width: v.largura, height: v.altura } : { left: 0, top: 0, width: quadro.largura, height: quadro.altura }} />
             </div>
             {atual && edicao && (
-              <div className="absolute left-[60px] flex w-[960px] flex-col" style={{ top: atual.lugar.topo, filter: "drop-shadow(0 3px 5px rgba(0,0,0,.65))" }}>
+              <div className="absolute flex flex-col" style={{ top: atual.lugar.topo, left: atual.lugar.esquerda, width: atual.lugar.largura, filter: "drop-shadow(0 3px 5px rgba(0,0,0,.65))" }}>
                 {linhas.map((l, j) => (
                   <span key={j} className="whitespace-nowrap text-white" style={{
                     fontSize: atual.lugar.tamanhos[j], lineHeight: 1.08, letterSpacing: "-0.03em", marginBottom: "-0.14em", opacity: l.visivel ? 1 : 0,

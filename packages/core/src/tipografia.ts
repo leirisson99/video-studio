@@ -23,6 +23,7 @@ import { catalogoDoPlano, moderarPlano } from "./plano-de-edicao.js";
 import { VERSAO_HYPERFRAMES } from "./projeto.js";
 import { recorteValido, recortarPessoa } from "./recorte.js";
 import { definirSonsDoPlano } from "./sons.js";
+import { quadroDoEpisodio } from "./formato.js";
 import { listarBrutos } from "./transcricao.js";
 import { lerEpisodio, workspacePaths } from "./workspace.js";
 
@@ -171,7 +172,7 @@ export function edicaoAoVivo(slug: string, raiz = process.cwd()) {
   const estiloId = estiloQueEnsina(slug, raiz);
   const ajustes = lerAjustes(raiz, estiloId ? receitaDoEstilo(estiloId, raiz) : {});
   const info = sondar(video);
-  const plano = momentosDaEdicao({ duracao: info.duracao, tamanhoVideo: info, blocos: sanearBlocos(t.blocos, info.duracao), rostos, ajustes, fx: efeitosDeRender(efeitosDoEpisodio(slug, raiz)) });
+  const plano = momentosDaEdicao({ duracao: info.duracao, quadro: quadroDoEpisodio(slug, raiz), tamanhoVideo: info, blocos: sanearBlocos(t.blocos, info.duracao), rostos, ajustes, fx: efeitosDeRender(efeitosDoEpisodio(slug, raiz)) });
   return { ...base, edicao: { ...plano, destaque: ajustes.destaque } };
 }
 export type EdicaoAoVivo = ReturnType<typeof edicaoAoVivo>;
@@ -211,7 +212,7 @@ export async function renderizarTipografia(slug: string, saida: string, opts: { 
   levar(existsSync(inter) ? inter : join(PASTA_FONTES, FONTE_800), "fonte.ttf");
 
   const fx = efeitosDeRender(efeitosDoEpisodio(slug, raiz).map((e) => (["wipe", "glitch"].includes(e.id) && !efeitosRecusados(raiz).includes(e.id) ? { ...e, ativo: true } : e)));
-  writeFileSync(join(hf, "index.html"), htmlTipografia({ duracao: info.duracao, tamanhoVideo: info, blocos, rostos: rostosDoVideo(video, join(dir, "tipografia"), info.duracao, assinatura(segmentos)), ajustes, fx, fundo: t.fundo, recorte }));
+  writeFileSync(join(hf, "index.html"), htmlTipografia({ duracao: info.duracao, quadro: quadroDoEpisodio(slug, raiz), tamanhoVideo: info, blocos, rostos: rostosDoVideo(video, join(dir, "tipografia"), info.duracao, assinatura(segmentos)), ajustes, fx, fundo: t.fundo, recorte }));
   definirSonsDoPlano(slug, blocos.filter((b) => b.som !== "nenhum").map((b) => ({ tempo: b.linhas[0].t, id: b.som })), raiz);
 
   const r = spawnSync("npx", ["--yes", `hyperframes@${VERSAO_HYPERFRAMES}`, "render", "--quality", opts.rascunho ? "draft" : "delivery", "-o", saida], { cwd: hf, stdio: "inherit" });

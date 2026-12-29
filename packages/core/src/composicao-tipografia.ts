@@ -3,17 +3,17 @@
  * transições e acabamento da biblioteca de efeitos. Funções puras: recebem o plano e devolvem o HTML.
  */
 import type { EfeitosDeRender } from "./efeitos-render.js";
+import { QUADRO_RETRATO, type Quadro } from "./formato-meta.js";
 import type { Ajustes, BlocoDeTexto, Camera } from "./tipografia-meta.js";
 
-export const QUADRO = { largura: 1080, altura: 1920 };
-/** Acima disto ficam os botões do topo do Reels. */
-const TOPO_SEGURO = 140;
-const BASE_SEGURA = 1760;
-const TAMANHOS = { s: 66, m: 86, k: 162 } as const;
-/** Onde o topo da cabeça deve ficar, para sobrar espaço de texto acima dela. */
-const CABECA_IDEAL = 500;
-/** O queixo não passa daqui nem com zoom. */
-const QUEIXO_MAXIMO = 1780;
+export const QUADRO: Quadro = QUADRO_RETRATO;
+
+/** Medidas de cada formato. `cabeca`: onde o topo da cabeça deve ficar; `queixo`: até onde ele pode descer com zoom. */
+const medidas = (q: Quadro) => q.largura > q.altura
+  ? { topo: 54, base: 1026, cabeca: 280, queixo: 1040, tamanhos: { s: 52, m: 68, k: 128 } }
+  // no retrato, acima de `topo` ficam os botões do Reels
+  : { topo: 140, base: 1760, cabeca: 500, queixo: 1780, tamanhos: { s: 66, m: 86, k: 162 } };
+
 const CDN_GSAP = "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js";
 
 /** Caixa do rosto num instante, em fração do quadro do vídeo (como `hyperframes measure face` devolve). */
@@ -27,28 +27,30 @@ const mediana = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.lengt
 const topoDaCabeca = (r: RostoNoTempo) => r.box[1] - 0.48 * r.box[3];
 
 /** Encaixa o vídeo no quadro (cobrindo tudo) e sobe ou desce para a cabeça ficar no lugar bom, sem faixa preta. */
-export function encaixarVideo(largura: number, altura: number, rostos: RostoNoTempo[]): VideoNoQuadro {
-  const escala = Math.max(QUADRO.largura / largura, QUADRO.altura / altura);
+export function encaixarVideo(largura: number, altura: number, rostos: RostoNoTempo[], quadro: Quadro = QUADRO): VideoNoQuadro {
+  // gravação em pé num quadro deitado cabe inteira: cobrir cortaria a pessoa
+  const emPeNoDeitado = quadro.largura > quadro.altura && altura > largura;
+  const escala = emPeNoDeitado ? quadro.altura / altura : Math.max(quadro.largura / largura, quadro.altura / altura);
   const w = Math.round(largura * escala);
   const h = Math.round(altura * escala);
-  const sobra = QUADRO.altura - h;
-  const ideal = rostos.length ? CABECA_IDEAL - mediana(rostos.map(topoDaCabeca)) * h : sobra / 2;
-  return { largura: w, altura: h, esquerda: Math.round((QUADRO.largura - w) / 2), topo: Math.round(Math.min(0, Math.max(sobra, ideal))) };
+  const sobra = quadro.altura - h;
+  const ideal = rostos.length ? medidas(quadro).cabeca - mediana(rostos.map(topoDaCabeca)) * h : sobra / 2;
+  return { largura: w, altura: h, esquerda: Math.round((quadro.largura - w) / 2), topo: Math.round(Math.min(0, Math.max(sobra, ideal))) };
 }
 
 /** O zoom parte do topo da cabeça: assim ela cresce para baixo e nunca invade o texto de cima. */
-export function origemDoZoom(video: VideoNoQuadro, rostos: RostoNoTempo[]): { x: number; y: number } {
-  if (!rostos.length) return { x: QUADRO.largura / 2, y: Math.round(QUADRO.altura * 0.35) };
+export function origemDoZoom(video: VideoNoQuadro, rostos: RostoNoTempo[], quadro: Quadro = QUADRO): { x: number; y: number } {
+  if (!rostos.length) return { x: quadro.largura / 2, y: Math.round(quadro.altura * 0.35) };
   const x = video.esquerda + mediana(rostos.map((r) => r.box[0] + r.box[2] / 2)) * video.largura;
   const y = video.topo + mediana(rostos.map(topoDaCabeca)) * video.altura;
   return { x: Math.round(x), y: Math.round(Math.max(0, y)) };
 }
 
 /** Quanto dá para aproximar sem o queixo sair de cena (nunca menos que 1,06, para o movimento ainda existir). */
-export function zoomMaximo(video: VideoNoQuadro, origemY: number, rostos: RostoNoTempo[]): number {
+export function zoomMaximo(video: VideoNoQuadro, origemY: number, rostos: RostoNoTempo[], quadro: Quadro = QUADRO): number {
   if (!rostos.length) return 1.2;
   const queixo = video.topo + mediana(rostos.map((r) => r.box[1] + r.box[3])) * video.altura;
-  return queixo <= origemY ? 1.2 : n(Math.max(1.06, (QUEIXO_MAXIMO - origemY) / (queixo - origemY)));
+  return queixo <= origemY ? 1.2 : n(Math.max(1.06, (medidas(quadro).queixo - origemY) / (queixo - origemY)));
 }
 
 export interface Movimento { inicio: number; duracao: number; de: number; para: number; ease: string }
@@ -68,35 +70,56 @@ export function movimentosDeCamera(momentos: { inicio: number; fim: number; came
   });
 }
 
-/** Largura aproximada da Inter ExtraBold, para a linha caber no quadro. */
-const tamanhoDaLinha = (texto: string, papel: "s" | "m" | "k", escala: number) =>
-  Math.round(Math.min(TAMANHOS[papel] * escala, (QUADRO.largura * 0.9) / (Math.max(1, texto.length) * 0.58)));
+/** Largura aproximada da Inter ExtraBold, para a linha caber no espaço. */
+const larguraDaLetra = 0.58;
+const tamanhoDaLinha = (texto: string, base: number, espaco: number) => Math.round(Math.min(base, espaco / (Math.max(1, texto.length) * larguraDaLetra)));
 
 const alturaDasLinhas = (tamanhos: number[]) => Math.round(tamanhos.reduce((h, t, i) => h + t * (i === tamanhos.length - 1 ? 1.15 : 0.92), 0));
 
-export interface LugarDoTexto { topo: number; tamanhos: number[]; acima: boolean }
+export interface LugarDoTexto { topo: number; esquerda: number; largura: number; tamanhos: number[]; acima: boolean }
+
+/** Onde o rosto está na horizontal, em pixels do quadro (para o texto poder ir ao lado, no formato deitado). */
+export interface LadosDoRosto { de: number; ate: number }
 
 /**
- * Onde o bloco fica: acima da cabeça, encolhendo até 55% se preciso; sem espaço, no peito.
+ * Onde o bloco fica: acima da cabeça, encolhendo até 55% se preciso. Sem espaço: no retrato, no peito;
+ * no deitado, ao lado do rosto (ou no rodapé, se nem ao lado couber).
  * `cabeca` é o topo da cabeça na tela já com o maior zoom do momento; `queixo`, a base do rosto.
  */
-export function lugarDoTexto(bloco: BlocoDeTexto, cabeca: number | null, queixo: number | null, ajustes: Pick<Ajustes, "escala" | "posicao">): LugarDoTexto {
-  const tamanhos = bloco.linhas.map((l) => tamanhoDaLinha(l.texto, l.papel, ajustes.escala));
+export function lugarDoTexto(bloco: BlocoDeTexto, cabeca: number | null, queixo: number | null, ajustes: Pick<Ajustes, "escala" | "posicao">, quadro: Quadro = QUADRO, rosto: LadosDoRosto | null = null): LugarDoTexto {
+  const m = medidas(quadro);
+  const deitado = quadro.largura > quadro.altura;
+  const coluna = deitado ? { esquerda: 260, largura: quadro.largura - 520 } : { esquerda: 60, largura: quadro.largura - 120 };
+  const ajustar = (espaco: number) => bloco.linhas.map((l) => tamanhoDaLinha(l.texto, m.tamanhos[l.papel] * ajustes.escala, espaco));
+  const tamanhos = ajustar(quadro.largura * (deitado ? 0.7 : 0.9));
   const altura = alturaDasLinhas(tamanhos);
   if (ajustes.posicao !== "baixo" && cabeca !== null) {
     const base = cabeca - 30;
-    const escala = Math.min(1, (base - TOPO_SEGURO) / altura);
-    if (escala >= 0.55) {
+    const escala = Math.min(1, (base - m.topo) / altura);
+    if (escala >= (deitado ? 0.8 : 0.55)) {
       const menores = tamanhos.map((t) => Math.round(t * escala));
-      return { topo: Math.round(base - alturaDasLinhas(menores)), tamanhos: menores, acima: true };
+      return { ...coluna, topo: Math.round(base - alturaDasLinhas(menores)), tamanhos: menores, acima: true };
     }
   }
-  if (ajustes.posicao === "acima" || cabeca === null) return { topo: TOPO_SEGURO + 40, tamanhos: tamanhos.map((t) => Math.round(t * 0.7)), acima: true };
-  return { topo: Math.round(Math.min(BASE_SEGURA - altura, Math.max((queixo ?? 1300) + 20, 1320))), tamanhos, acima: false };
+  if (ajustes.posicao === "acima" || cabeca === null) return { ...coluna, topo: m.topo + 40, tamanhos: tamanhos.map((t) => Math.round(t * 0.7)), acima: true };
+  if (deitado) {
+    const direita = rosto ? quadro.largura - rosto.ate : 0;
+    const esquerda = rosto ? rosto.de : 0;
+    const livre = Math.max(direita, esquerda) - 110;
+    if (rosto && livre >= 360) {
+      const largura = Math.min(720, Math.round(livre));
+      const nosLados = ajustar(largura);
+      return { esquerda: direita >= esquerda ? quadro.largura - 60 - largura : 60, largura, tamanhos: nosLados, topo: Math.round((quadro.altura - alturaDasLinhas(nosLados)) / 2), acima: false };
+    }
+    return { ...coluna, topo: m.base - altura, tamanhos, acima: false };
+  }
+  return { ...coluna, topo: Math.round(Math.min(m.base - altura, Math.max((queixo ?? 1300) + 20, 1320))), tamanhos, acima: false };
 }
 
 export interface DadosDaTipografia {
   duracao: number;
+  /** Padrão: retrato 1080x1920. */
+  quadro?: Quadro;
   tamanhoVideo: { largura: number; altura: number };
   blocos: BlocoDeTexto[];
   rostos: RostoNoTempo[];
@@ -111,18 +134,20 @@ export interface DadosDaTipografia {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Cada momento do plano já resolvido: quando vale, onde o texto fica e como a câmera anda. Serve ao render e à tela ao vivo. */
-export function momentosDaEdicao(p: Pick<DadosDaTipografia, "duracao" | "tamanhoVideo" | "blocos" | "rostos" | "ajustes" | "fx">) {
+export function momentosDaEdicao(p: Pick<DadosDaTipografia, "duracao" | "quadro" | "tamanhoVideo" | "blocos" | "rostos" | "ajustes" | "fx">) {
   const d = n(p.duracao);
-  const video = encaixarVideo(p.tamanhoVideo.largura, p.tamanhoVideo.altura, p.rostos);
-  const origem = origemDoZoom(video, p.rostos);
+  const quadro = p.quadro ?? QUADRO;
+  const video = encaixarVideo(p.tamanhoVideo.largura, p.tamanhoVideo.altura, p.rostos, quadro);
+  const origem = origemDoZoom(video, p.rostos, quadro);
   const momentos = p.blocos
     .map((b) => ({ ...b, inicio: n(Math.min(...b.linhas.map((l) => l.t))) }))
     .sort((a, b) => a.inicio - b.inicio)
     .map((b, i, todos) => ({ ...b, inicio: i === 0 ? 0 : b.inicio, fim: n(todos[i + 1]?.inicio ?? d) }))
     .filter((b) => b.fim - b.inicio > 0.05);
-  const limite = zoomMaximo(video, origem.y, p.rostos);
+  const limite = zoomMaximo(video, origem.y, p.rostos, quadro);
   const movimentos = movimentosDeCamera(momentos, p.fx).map((m) => ({ ...m, de: Math.min(m.de, limite), para: Math.min(m.para, limite) }));
   return {
+    quadro,
     video,
     origem,
     momentos: momentos.map((m, i) => {
@@ -133,14 +158,17 @@ export function momentosDaEdicao(p: Pick<DadosDaTipografia, "duracao" | "tamanho
       const zoom = Math.max(movimento.de, movimento.para);
       const cabeca = amostras.length ? Math.min(...amostras.map((r) => naTela(topoDaCabeca(r), zoom))) : null;
       const queixo = amostras.length ? Math.max(...amostras.map((r) => naTela(r.box[1] + r.box[3], zoom))) : null;
-      return { ...m, movimento, lugar: lugarDoTexto(m, cabeca, queixo, p.ajustes) };
+      const noX = (x: number) => origem.x + (video.esquerda + x * video.largura - origem.x) * zoom;
+      const rosto = amostras.length ? { de: Math.min(...amostras.map((r) => noX(r.box[0]))), ate: Math.max(...amostras.map((r) => noX(r.box[0] + r.box[2]))) } : null;
+      return { ...m, movimento, lugar: lugarDoTexto(m, cabeca, queixo, p.ajustes, quadro, rosto) };
     }),
   };
 }
 
 export function htmlTipografia(p: DadosDaTipografia): string {
   const d = n(p.duracao);
-  const { video, origem, momentos } = momentosDaEdicao(p);
+  const { quadro, video, origem, momentos } = momentosDaEdicao(p);
+  const { largura: L, altura: A } = quadro;
   const trocaFundo = p.recorte && p.fundo !== "original";
   const movimentos = momentos.map((m) => m.movimento);
   const temBorrao = !!p.fx.motionBlur;
@@ -154,7 +182,7 @@ export function htmlTipografia(p: DadosDaTipografia): string {
       const classe = l.papel === "k" ? `l k${p.fx.glow ? " brilho" : ""}` : "l";
       return `<div id="b${i}l${j}" class="${classe}" style="align-self:${lado};font-size:${lugar.tamanhos[j]}px">${esc(l.texto)}</div>`;
     }).join("");
-    return { atras, html: `<div id="b${i}" class="bloco" style="top:${lugar.topo}px">${linhas}</div>`, m, i };
+    return { atras, html: `<div id="b${i}" class="bloco" style="top:${lugar.topo}px;left:${lugar.esquerda}px;width:${lugar.largura}px">${linhas}</div>`, m, i };
   });
 
   const anim: string[] = [];
@@ -181,7 +209,7 @@ export function htmlTipografia(p: DadosDaTipografia): string {
   const wipes = p.fx.wipe ? momentos.filter((m) => m.transicao === "wipe" && m.inicio > 0.4) : [];
   for (const m of wipes) {
     const metade = n((p.fx.wipe!.duracao) / 2);
-    anim.push(`tl.fromTo("#wipe", { x: 0 }, { x: 1100, duration: ${metade}, ease: "power3.in", immediateRender: false }, ${n(m.inicio - metade)});`, `tl.to("#wipe", { x: 2200, duration: ${metade}, ease: "power3.out" }, ${m.inicio});`);
+    anim.push(`tl.fromTo("#wipe", { x: 0 }, { x: ${L + 20}, duration: ${metade}, ease: "power3.in", immediateRender: false }, ${n(m.inicio - metade)});`, `tl.to("#wipe", { x: ${(L + 20) * 2}, duration: ${metade}, ease: "power3.out" }, ${m.inicio});`);
   }
   const glitches = p.fx.glitch ? momentos.filter((m) => m.transicao === "glitch") : [];
   if (glitches.length) anim.push('tl.set("#glitch", { opacity: 0 }, 0);');
@@ -200,31 +228,31 @@ export function htmlTipografia(p: DadosDaTipografia): string {
     : "";
 
   return `<!doctype html>
-<html lang="pt-BR" data-resolution="portrait">
+<html lang="pt-BR" data-resolution="${L > A ? "landscape" : "portrait"}">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=1080, height=1920" />
+    <meta name="viewport" content="width=${L}, height=${A}" />
     <script src="${CDN_GSAP}"></script>
     <style>
       @font-face { font-family: "Tipo"; src: url("assets/fonte.ttf"); font-weight: 800; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
-      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "Tipo", Montserrat, sans-serif; font-weight: 800; }
+      html, body { width: ${L}px; height: ${A}px; overflow: hidden; background: #000; }
+      #root { position: relative; width: ${L}px; height: ${A}px; overflow: hidden; font-family: "Tipo", Montserrat, sans-serif; font-weight: 800; }
       .cam { position: absolute; inset: 0; overflow: hidden; }
       .sombra { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,${p.ajustes.escurecer}) 100%); }
-      .bloco { position: absolute; left: 60px; width: 960px; display: flex; flex-direction: column; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)) drop-shadow(0 0 26px rgba(0,0,0,.45)); }
+      .bloco { position: absolute; display: flex; flex-direction: column; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)) drop-shadow(0 0 26px rgba(0,0,0,.45)); }
       .l { color: #fff; white-space: nowrap; line-height: 1.08; letter-spacing: -0.03em; margin-bottom: -0.14em; }
       .l.k { padding: 0 0.04em; background: linear-gradient(100deg, ${de}, ${ate}); -webkit-background-clip: text; background-clip: text; color: transparent; position: relative; z-index: 1; }
       .l.k.brilho { text-shadow: 0 0 ${p.fx.glow?.blur ?? 0}px ${de}55; }
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="${d}" data-width="1080" data-height="1920">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="${d}" data-width="${L}" data-height="${A}">
 ${trocaFundo ? `      <div style="position:absolute;inset:0;background:${p.fundo}"></div>\n` : ""}      <div class="cam">${bruto}</div>
 ${textos.filter((t) => t.atras).map((t) => `      ${t.html}`).join("\n")}
 ${pessoa}      <div class="sombra"></div>
 ${textos.filter((t) => !t.atras).map((t) => `      ${t.html}`).join("\n")}
-${p.fx.grain ? `      <div id="grao" style="position:absolute;inset:-120px;opacity:${p.fx.grain.opacidade};mix-blend-mode:overlay;background-image:url(&quot;data:image/svg+xml;utf8,${encodeURIComponent(grao)}&quot;)"></div>\n` : ""}${glitches.length ? `      <div id="glitch" style="position:absolute;inset:0;opacity:0"><div style="position:absolute;left:0;right:0;top:36%;height:84px;background:rgba(255,0,70,.5);mix-blend-mode:screen"></div><div style="position:absolute;left:0;right:0;top:52%;height:46px;background:rgba(0,230,255,.45);mix-blend-mode:screen"></div></div>\n` : ""}${wipes.length ? `      <div id="wipe" style="position:absolute;left:-1100px;top:0;width:1100px;height:1920px;background:${ate}"></div>\n` : ""}    </div>
+${p.fx.grain ? `      <div id="grao" style="position:absolute;inset:-120px;opacity:${p.fx.grain.opacidade};mix-blend-mode:overlay;background-image:url(&quot;data:image/svg+xml;utf8,${encodeURIComponent(grao)}&quot;)"></div>\n` : ""}${glitches.length ? `      <div id="glitch" style="position:absolute;inset:0;opacity:0"><div style="position:absolute;left:0;right:0;top:36%;height:84px;background:rgba(255,0,70,.5);mix-blend-mode:screen"></div><div style="position:absolute;left:0;right:0;top:52%;height:46px;background:rgba(0,230,255,.45);mix-blend-mode:screen"></div></div>\n` : ""}${wipes.length ? `      <div id="wipe" style="position:absolute;left:-${L + 20}px;top:0;width:${L + 20}px;height:${A}px;background:${ate}"></div>\n` : ""}    </div>
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });

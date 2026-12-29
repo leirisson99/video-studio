@@ -1,6 +1,19 @@
-# videos-studio
+# Videos Studio
+
+**Grave o vídeo. O sistema corta, legenda e monta. Você só revisa e aprova.**
 
 Sistema local para editar vídeos curtos (Reels, Shorts, TikTok, LinkedIn) e criar carrosséis com o Claude, a partir das suas gravações e roteiros. Tudo roda na sua máquina.
+
+![Tour pelo Videos Studio](docs/img/tour.gif)
+
+## Como funciona, em 4 passos
+
+1. **Você grava** o vídeo seguindo um roteiro (um arquivo de texto com os blocos: gancho, contexto, virada…).
+2. **Você escolhe** o roteiro, o vídeo bruto e, se quiser, um estilo de referência. Um clique em *Editar automaticamente*.
+3. **O sistema edita**: transcreve a sua fala, tira silêncios, "éé" e erros, coloca legendas e texto na tela, faz a capa e gera uma prévia.
+4. **Você revisa e aprova.** Pode pedir ajustes ao Claude em linguagem normal. O vídeo final só sai depois do seu "pode".
+
+O Claude trabalha pela sua própria conta do Claude Code. Os seus vídeos nunca saem do computador e o original nunca é alterado.
 
 > Em desenvolvimento. Tudo roda local; o Claude é usado pela sua própria conta do Claude Code (cada pedido custa centavos; os valores aparecem na interface). O vídeo bruto original nunca é alterado.
 
@@ -15,11 +28,23 @@ Sistema local para editar vídeos curtos (Reels, Shorts, TikTok, LinkedIn) e cri
 
 Alguns efeitos (parallax, match cut, track matte, wipe, glitch) são aproximações honestas e vêm desligados por padrão. Ainda não existem: B-roll gerado a partir de frase, música, outras fontes além da Montserrat, desfoque de dados sensíveis em vídeos (só em imagens) e postagem automática.
 
+## Conheça as telas
+
+| | |
+|---|---|
+| **Novo episódio:** roteiro, bruto, estilo e formato. ![Novo episódio](docs/img/novo-episodio.png) | **Editor:** linha do tempo, plano de cortes, texto e legendas. ![Editor](docs/img/editor.png) |
+| **Formato:** retrato 9:16 ou paisagem 16:9, com câmera e conteúdo lado a lado. ![Formato](docs/img/formato.png) | **Calendário:** planeje onde e quando postar (ele só lembra, não publica). ![Calendário](docs/img/calendario.png) |
+| **Carrosséis:** slides com texto do Claude, exportados em PNG e PDF. ![Carrosséis](docs/img/carrosseis.png) | **Efeitos:** biblioteca de efeitos para ligar, desligar e ajustar. ![Efeitos](docs/img/efeitos.png) |
+
+*Os prints usam um episódio de exemplo, com dados fictícios.*
+
 ## Requisitos
 Node 20+, pnpm, ffmpeg, Chrome/Chromium e o [Claude Code](https://docs.claude.com/claude-code) logado na sua conta.
 
 ## Começando
 ```bash
+git clone https://github.com/leirisson99/video-studio.git
+cd video-studio
 pnpm install
 pnpm videos doctor            # confere dependências
 pnpm videos setup             # cria workspace/, perfil e CLAUDE.md

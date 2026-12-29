@@ -64,6 +64,15 @@ pnpm desktop
 
 O app sobe a interface sozinho (ou reaproveita uma já aberta) e a encerra ao fechar a janela. Menu: abrir a pasta `workspace`, abrir no navegador, recarregar. Continua rodando a partir da pasta do repositório, então os requisitos são os mesmos. Se o download do Electron travar na instalação (IPv6 lento), rode `NODE_OPTIONS=--dns-result-order=ipv4first pnpm rebuild electron`.
 
+#### Instalador .deb
+
+```bash
+pnpm --filter @videos-studio/desktop exec ./build-deb.sh   # gera apps/desktop/dist/videos-studio_0.1.0_amd64.deb
+sudo apt install ./apps/desktop/dist/videos-studio_0.1.0_amd64.deb
+```
+
+O .deb instala só o app (ícone no menu de aplicativos). Ele procura o repositório clonado sozinho (`VIDEOS_STUDIO_HOME`, `~/Documents/github/video-studio`, `~/video-studio`…) e, se não achar, pergunta a pasta na primeira vez.
+
 ### Carrosséis
 ```bash
 pnpm videos carrossel criar "Meu tema" --tema "do que fala" --slides 7   # rascunho com o Claude

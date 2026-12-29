@@ -1,13 +1,44 @@
 // App desktop do Videos Studio: abre a interface web numa janela própria.
 // Sobe `pnpm videos ui` (ou reaproveita uma interface já aberta) e encerra tudo ao sair.
-const { app, BrowserWindow, WebContentsView, Menu, shell, ipcMain } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, shell, ipcMain, dialog } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const fs = require("node:fs");
 
-const RAIZ = path.resolve(__dirname, "..", "..");
+let RAIZ = path.resolve(__dirname, "..", "..");
+
+// Uma pasta é o repositório se tiver o CLI e o package.json raiz.
+const ehRepo = (p) => !!p && fs.existsSync(path.join(p, "apps", "cli")) && fs.existsSync(path.join(p, "package.json"));
+const ARQ_CONFIG = () => path.join(app.getPath("userData"), "repo.json");
+
+// Quando instalado (.deb), o app não mora dentro do repositório: acha a pasta por variável,
+// configuração salva, locais comuns ou pergunta uma vez.
+async function resolverRaiz() {
+  if (ehRepo(RAIZ)) return true;
+  const home = require("node:os").homedir();
+  const candidatos = [process.env.VIDEOS_STUDIO_HOME];
+  try { candidatos.push(JSON.parse(fs.readFileSync(ARQ_CONFIG(), "utf8")).raiz); } catch {}
+  candidatos.push(...["Documents/github/video-studio", "video-studio", "Documents/video-studio", "github/video-studio"].map((r) => path.join(home, r)));
+  const achou = candidatos.find(ehRepo);
+  if (achou) { RAIZ = achou; return true; }
+  for (;;) {
+    const r = await dialog.showOpenDialog({
+      title: "Onde está a pasta do repositório video-studio?",
+      message: "Selecione a pasta clonada do video-studio (a que tem apps/ e package.json).",
+      properties: ["openDirectory"],
+    });
+    if (r.canceled || !r.filePaths[0]) return false;
+    if (ehRepo(r.filePaths[0])) {
+      RAIZ = r.filePaths[0];
+      fs.mkdirSync(path.dirname(ARQ_CONFIG()), { recursive: true });
+      fs.writeFileSync(ARQ_CONFIG(), JSON.stringify({ raiz: RAIZ }));
+      return true;
+    }
+    dialog.showErrorBox("Pasta inválida", "Essa pasta não parece o repositório video-studio. Tente de novo.");
+  }
+}
 const PORTA_PREFERIDA = 3100;
 const TESTE = process.env.VIDEOS_DESKTOP_TESTE; // caminho de PNG: tira print e sai
 
@@ -169,6 +200,7 @@ const ACOES = {
 };
 
 async function abrir() {
+  if (!(await resolverRaiz())) return app.quit();
   menu();
   janela = new BrowserWindow({
     width: 1440,

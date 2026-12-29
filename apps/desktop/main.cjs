@@ -1,6 +1,6 @@
 // App desktop do Videos Studio: abre a interface web numa janela própria.
 // Sobe `pnpm videos ui` (ou reaproveita uma interface já aberta) e encerra tudo ao sair.
-const { app, BrowserWindow, Menu, shell } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, shell, ipcMain } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
 const http = require("node:http");
 const net = require("node:net");
@@ -11,7 +11,11 @@ const RAIZ = path.resolve(__dirname, "..", "..");
 const PORTA_PREFERIDA = 3100;
 const TESTE = process.env.VIDEOS_DESKTOP_TESTE; // caminho de PNG: tira print e sai
 
-let janela = null;
+let janela = null; // BrowserWindow
+let conteudo = null; // WebContentsView com a interface
+let barra = null; // WebContentsView com a barra de ferramentas
+const ALTURA_BARRA = 40;
+let urlBase = null;
 let filho = null; // processo da interface, só se fomos nós que subimos
 let encerrando = false;
 
@@ -69,7 +73,7 @@ const SPLASH = (msg, erro) =>
 <div style="opacity:.75;max-width:520px;white-space:pre-wrap;${erro ? "color:#ff8a8a" : ""}">${msg}</div></div>`);
 
 function mostrar(msg, erro = false) {
-  if (janela && !janela.isDestroyed()) janela.loadURL(SPLASH(msg, erro));
+  if (conteudo && !conteudo.webContents.isDestroyed()) conteudo.webContents.loadURL(SPLASH(msg, erro));
 }
 
 function parar() {
@@ -117,11 +121,11 @@ function menu() {
         label: "Videos Studio",
         submenu: [
           { label: "Abrir pasta workspace", click: () => shell.openPath(path.join(RAIZ, "workspace")) },
-          { label: "Abrir no navegador", click: () => janela && shell.openExternal(janela.webContents.getURL()) },
+          { label: "Abrir no navegador", click: () => urlBase && shell.openExternal(urlBase) },
           { type: "separator" },
-          { role: "reload", label: "Recarregar" },
-          { role: "toggleDevTools", label: "Ferramentas do desenvolvedor" },
-          { role: "togglefullscreen", label: "Tela cheia" },
+          { label: "Recarregar", accelerator: "CmdOrCtrl+R", click: () => conteudo && conteudo.webContents.reload() },
+          { label: "Ferramentas do desenvolvedor", accelerator: "F12", click: () => conteudo && conteudo.webContents.toggleDevTools() },
+          { label: "Tela cheia", accelerator: "F11", click: () => janela && janela.setFullScreen(!janela.isFullScreen()) },
           { type: "separator" },
           { role: "quit", label: "Sair" },
         ],
@@ -130,6 +134,39 @@ function menu() {
     ]),
   );
 }
+
+function ajustar() {
+  if (!janela || janela.isDestroyed()) return;
+  const [w, h] = janela.getContentSize();
+  const alturaBarra = janela.isFullScreen() ? 0 : ALTURA_BARRA;
+  barra.setBounds({ x: 0, y: 0, width: w, height: alturaBarra });
+  conteudo.setBounds({ x: 0, y: alturaBarra, width: w, height: Math.max(0, h - alturaBarra) });
+}
+
+function estadoDaBarra() {
+  if (!barra || barra.webContents.isDestroyed()) return;
+  const nav = conteudo.webContents.navigationHistory;
+  const pagina = conteudo.webContents.getTitle();
+  barra.webContents.send("barra:estado", {
+    podeVoltar: nav.canGoBack() && !conteudo.webContents.getURL().startsWith("data:"),
+    podeAvancar: nav.canGoForward(),
+    titulo: pagina && pagina !== "Videos Studio" ? pagina : "",
+    maximizada: janela.isMaximized(),
+  });
+}
+
+const ACOES = {
+  voltar: () => conteudo.webContents.navigationHistory.goBack(),
+  avancar: () => conteudo.webContents.navigationHistory.goForward(),
+  recarregar: () => conteudo.webContents.reload(),
+  inicio: () => urlBase && conteudo.webContents.loadURL(urlBase),
+  pasta: () => shell.openPath(path.join(RAIZ, "workspace")),
+  navegador: () => urlBase && shell.openExternal(conteudo.webContents.getURL().startsWith("http") ? conteudo.webContents.getURL() : urlBase),
+  cheia: () => janela.setFullScreen(!janela.isFullScreen()),
+  minimizar: () => janela.minimize(),
+  maximizar: () => (janela.isMaximized() ? janela.unmaximize() : janela.maximize()),
+  fechar: () => janela.close(),
+};
 
 async function abrir() {
   menu();
@@ -140,20 +177,32 @@ async function abrir() {
     minHeight: 600,
     backgroundColor: "#0b0b0f",
     title: "Videos Studio",
-    show: !TESTE,
+    frame: false,
+    show: true,
   });
-  janela.webContents.setWindowOpenHandler(({ url }) => {
+  barra = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.cjs"), sandbox: true } });
+  conteudo = new WebContentsView();
+  janela.contentView.addChildView(conteudo);
+  janela.contentView.addChildView(barra);
+  barra.webContents.loadFile(path.join(__dirname, "barra.html"));
+  ajustar();
+  for (const ev of ["resize", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) janela.on(ev, () => { ajustar(); estadoDaBarra(); });
+  ipcMain.on("barra:acao", (_e, nome) => ACOES[nome] && ACOES[nome]());
+  const wc = conteudo.webContents;
+  for (const ev of ["did-navigate", "did-navigate-in-page", "page-title-updated", "did-finish-load"]) wc.on(ev, estadoDaBarra);
+  barra.webContents.on("did-finish-load", estadoDaBarra);
+  wc.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: "deny" };
   });
   mostrar("Iniciando a interface…\nNa primeira vez pode levar ~1 minuto (compilação).");
   try {
-    const url = await iniciarInterface();
-    await janela.loadURL(url);
+    urlBase = await iniciarInterface();
+    await wc.loadURL(urlBase);
     if (TESTE) {
       await esperar(2500);
-      const img = await janela.webContents.capturePage();
-      fs.writeFileSync(TESTE, img.toPNG());
+      fs.writeFileSync(TESTE, (await wc.capturePage()).toPNG());
+      fs.writeFileSync(TESTE + ".barra.png", (await barra.webContents.capturePage()).toPNG());
       app.quit();
     }
   } catch (e) {
@@ -164,6 +213,8 @@ async function abrir() {
     }
   }
 }
+
+for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { encerrando = true; parar(); app.exit(0); });
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

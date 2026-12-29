@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:40px;display:flex;align-items:center;background:#111116;color:#e8e8ee;font:13px system-ui,sans-serif;border-bottom:1px solid #26262e;-webkit-app-region:drag;user-select:none;overflow:hidden}
+.marca{display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:700;color:#ffc933}
+.marca i{width:16px;height:16px;border-radius:4px;background:#f5a300;display:inline-block}
+.grupo{display:flex;gap:2px;-webkit-app-region:no-drag}
+button{all:unset;cursor:pointer;width:34px;height:30px;display:grid;place-items:center;border-radius:6px;color:#b8b8c4}
+button:hover{background:#26262e;color:#fff}
+button:disabled{opacity:.3;cursor:default;background:none}
+button.fechar:hover{background:#e5484d;color:#fff}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.meio{flex:1;text-align:center;opacity:.55;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 12px}
+.sep{width:1px;height:18px;background:#2e2e38;margin:0 6px}
+</style>
+<div class="marca"><i></i>Videos Studio</div>
+<div class="grupo">
+ <button id="voltar" title="Voltar" data-a="voltar"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+ <button id="avancar" title="Avançar" data-a="avancar"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+ <button title="Recarregar" data-a="recarregar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
+ <button title="Início (Dashboard)" data-a="inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg></button>
+</div>
+<div class="meio" id="titulo"></div>
+<div class="grupo">
+ <button title="Abrir pasta workspace" data-a="pasta"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+ <button title="Abrir no navegador" data-a="navegador"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg></button>
+ <button title="Tela cheia (F11)" data-a="cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ <span class="sep"></span>
+ <button title="Minimizar" data-a="minimizar"><svg viewBox="0 0 24 24"><path d="M5 18h14"/></svg></button>
+ <button title="Maximizar" data-a="maximizar" id="max"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg></button>
+ <button class="fechar" title="Fechar" data-a="fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<script>
+document.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>barra.acao(b.dataset.a)));
+document.addEventListener("dblclick",e=>{if(!e.target.closest(".grupo"))barra.acao("maximizar")});
+barra.aoMudar(s=>{voltar.disabled=!s.podeVoltar;avancar.disabled=!s.podeAvancar;titulo.textContent=s.titulo||"";
+ max.title=s.maximizada?"Restaurar":"Maximizar"});
+</script>

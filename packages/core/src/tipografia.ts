@@ -14,7 +14,7 @@ import { listarEstilos } from "./referencia-estilo.js";
 import { BlocoDeTextoSchema, TipografiaSchema, type BlocoDeTexto, type Tipografia } from "./tipografia-meta.js";
 import { REPO_ROOT, TranscricaoSchema } from "./transcricao.js";
 import { FONTE_800, PASTA_FONTES } from "./carrossel-io.js";
-import { htmlTipografia, type RostoNoTempo } from "./composicao-tipografia.js";
+import { htmlTipografia, momentosDaEdicao, type RostoNoTempo } from "./composicao-tipografia.js";
 import { sondar } from "./corte.js";
 import { efeitosDeRender } from "./efeitos-render.js";
 import { efeitosRecusados, listarEfeitos } from "./efeitos.js";
@@ -23,6 +23,7 @@ import { catalogoDoPlano, moderarPlano } from "./plano-de-edicao.js";
 import { VERSAO_HYPERFRAMES } from "./projeto.js";
 import { recorteValido, recortarPessoa } from "./recorte.js";
 import { definirSonsDoPlano } from "./sons.js";
+import { listarBrutos } from "./transcricao.js";
 import { lerEpisodio, workspacePaths } from "./workspace.js";
 
 const arquivo = (slug: string, raiz: string) => join(workspacePaths(raiz).episodio(slug), "tipografia.json");
@@ -142,6 +143,38 @@ function rostosDoVideo(video: string, pasta: string, duracao: number, marca: str
   else writeFileSync(cache, JSON.stringify({ cortes: marca, rostos }));
   return rostos;
 }
+
+/** O que já foi decidido até agora, para a tela mostrar a edição acontecendo. */
+export function edicaoAoVivo(slug: string, raiz = process.cwd()) {
+  const ep = lerEpisodio(slug, raiz);
+  const brutos = ep.bruto && existsSync(ep.bruto) ? listarBrutos(ep.bruto).map((v) => basename(v)) : [];
+  const analise = lerAnalise(slug, raiz);
+  const takes = brutos.map((arquivo) => {
+    const t = analise?.takes.find((x) => x.arquivo === arquivo);
+    return { arquivo, nota: t?.nota, observacao: t?.observacao };
+  });
+  if (ep.etapas.plano !== "concluida") return { takes, cortes: [], duracao: 0, temVideo: false };
+
+  const { segmentos, duracao } = montarTimeline(ep.plano);
+  const cortes = segmentos.map((s) => ({ bloco: s.bloco, inicio: s.destinoInicio, fim: s.destinoInicio + s.quadros / 30, arquivo: s.arquivo, origem: s.origemInicio }));
+  const dir = workspacePaths(raiz).episodio(slug);
+  const video = join(dir, "projeto", "assets", "bruto-cortado.mp4");
+  const base = { takes, cortes, duracao, temVideo: ep.etapas.projeto === "concluida" && existsSync(video) };
+  const t = lerTipografia(slug, raiz);
+  if (!base.temVideo || t.cortes !== assinatura(segmentos) || !t.blocos.length) return base;
+  let rostos: RostoNoTempo[] = [];
+  try {
+    const c = JSON.parse(readFileSync(join(dir, "tipografia", "rostos.json"), "utf8"));
+    if (c.cortes === t.cortes) rostos = c.rostos;
+  } catch { /* ainda não mediu */ }
+  if (!rostos.length && ep.etapas.previa !== "concluida") return base;
+  const estiloId = estiloQueEnsina(slug, raiz);
+  const ajustes = lerAjustes(raiz, estiloId ? receitaDoEstilo(estiloId, raiz) : {});
+  const info = sondar(video);
+  const plano = momentosDaEdicao({ duracao: info.duracao, tamanhoVideo: info, blocos: sanearBlocos(t.blocos, info.duracao), rostos, ajustes, fx: efeitosDeRender(efeitosDoEpisodio(slug, raiz)) });
+  return { ...base, edicao: { ...plano, destaque: ajustes.destaque } };
+}
+export type EdicaoAoVivo = ReturnType<typeof edicaoAoVivo>;
 
 /** Renderiza a montagem de tipografia no HyperFrames, a partir do vídeo cortado. */
 export async function renderizarTipografia(slug: string, saida: string, opts: { rascunho: boolean }, raiz = process.cwd()) {

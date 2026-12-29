@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { lerAnalise, lerEpisodio, planoAprovado, resumoDoVisual, EFEITOS_PADRAO, visualDoEpisodio } from "@videos-studio/core";
+import { edicaoAoVivo, lerAnalise, lerEpisodio, planoAprovado, resumoDoVisual, EFEITOS_PADRAO, visualDoEpisodio } from "@videos-studio/core";
 import { statusTarefa } from "@/lib/tarefas";
 import { paths, RAIZ } from "@/lib/workspace";
 
@@ -12,5 +12,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
   const v = visualDoEpisodio(slug, RAIZ);
   const nome = (id: string) => EFEITOS_PADRAO.find((e) => e.id === id)?.nome ?? id;
   const visual = v ? { estilo: v.nome, itens: resumoDoVisual(v.visual, nome) } : null;
-  return Response.json({ visual, dicas: lerAnalise(slug, RAIZ)?.dicas ?? [], titulo: ep.titulo ?? slug, etapas: ep.etapas, aprovado: planoAprovado(ep), tarefa: statusTarefa(slug, "novo-episodio") });
+  let aoVivo = null;
+  try { aoVivo = edicaoAoVivo(slug, RAIZ); } catch { /* arquivo sendo escrito: vem na próxima leitura */ }
+  return Response.json({ visual, aoVivo, dicas: lerAnalise(slug, RAIZ)?.dicas ?? [], titulo: ep.titulo ?? slug, etapas: ep.etapas, aprovado: planoAprovado(ep), tarefa: statusTarefa(slug, "novo-episodio") });
 }

@@ -110,11 +110,11 @@ export interface DadosDaTipografia {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function htmlTipografia(p: DadosDaTipografia): string {
+/** Cada momento do plano já resolvido: quando vale, onde o texto fica e como a câmera anda. Serve ao render e à tela ao vivo. */
+export function momentosDaEdicao(p: Pick<DadosDaTipografia, "duracao" | "tamanhoVideo" | "blocos" | "rostos" | "ajustes" | "fx">) {
   const d = n(p.duracao);
   const video = encaixarVideo(p.tamanhoVideo.largura, p.tamanhoVideo.altura, p.rostos);
   const origem = origemDoZoom(video, p.rostos);
-  const trocaFundo = p.recorte && p.fundo !== "original";
   const momentos = p.blocos
     .map((b) => ({ ...b, inicio: n(Math.min(...b.linhas.map((l) => l.t))) }))
     .sort((a, b) => a.inicio - b.inicio)
@@ -122,18 +122,32 @@ export function htmlTipografia(p: DadosDaTipografia): string {
     .filter((b) => b.fim - b.inicio > 0.05);
   const limite = zoomMaximo(video, origem.y, p.rostos);
   const movimentos = movimentosDeCamera(momentos, p.fx).map((m) => ({ ...m, de: Math.min(m.de, limite), para: Math.min(m.para, limite) }));
+  return {
+    video,
+    origem,
+    momentos: momentos.map((m, i) => {
+      const movimento = movimentos[i];
+      const doMomento = p.rostos.filter((r) => r.t >= m.inicio - 0.6 && r.t <= m.fim + 0.6);
+      const amostras = doMomento.length ? doMomento : p.rostos;
+      const naTela = (y: number, escala: number) => origem.y + (video.topo + y * video.altura - origem.y) * escala;
+      const zoom = Math.max(movimento.de, movimento.para);
+      const cabeca = amostras.length ? Math.min(...amostras.map((r) => naTela(topoDaCabeca(r), zoom))) : null;
+      const queixo = amostras.length ? Math.max(...amostras.map((r) => naTela(r.box[1] + r.box[3], zoom))) : null;
+      return { ...m, movimento, lugar: lugarDoTexto(m, cabeca, queixo, p.ajustes) };
+    }),
+  };
+}
+
+export function htmlTipografia(p: DadosDaTipografia): string {
+  const d = n(p.duracao);
+  const { video, origem, momentos } = momentosDaEdicao(p);
+  const trocaFundo = p.recorte && p.fundo !== "original";
+  const movimentos = momentos.map((m) => m.movimento);
   const temBorrao = !!p.fx.motionBlur;
   const [de, ate] = p.ajustes.destaque;
 
   const textos = momentos.map((m, i) => {
-    const mov = movimentos[i];
-    const doMomento = p.rostos.filter((r) => r.t >= m.inicio - 0.6 && r.t <= m.fim + 0.6);
-    const amostras = doMomento.length ? doMomento : p.rostos;
-    const naTela = (y: number, escala: number) => origem.y + (video.topo + y * video.altura - origem.y) * escala;
-    const zoom = Math.max(mov.de, mov.para);
-    const cabeca = amostras.length ? Math.min(...amostras.map((r) => naTela(topoDaCabeca(r), zoom))) : null;
-    const queixo = amostras.length ? Math.max(...amostras.map((r) => naTela(r.box[1] + r.box[3], zoom))) : null;
-    const lugar = lugarDoTexto(m, cabeca, queixo, p.ajustes);
+    const lugar = m.lugar;
     const atras = m.atras && p.recorte && !lugar.acima;
     const linhas = m.linhas.map((l, j) => {
       const lado = m.linhas.length === 1 || l.papel === "k" ? "center" : j === 0 ? "flex-start" : "flex-end";

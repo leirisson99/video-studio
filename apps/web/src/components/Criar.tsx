@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import type { EdicaoAoVivo as Edicao } from "@videos-studio/core";
 import { useEffect, useState, useTransition } from "react";
+import { EdicaoAoVivo } from "./EdicaoAoVivo";
 import { criarVideoAction, finalizarAction, pedirMudancaAction, retomarAction } from "@/app/actions-criar";
 
-interface Progresso { dicas: string[]; titulo: string; etapas: Record<string, string>; tarefa: { rodando: boolean; erro: boolean; log: string } }
+interface Progresso { aoVivo: Edicao | null; dicas: string[]; titulo: string; etapas: Record<string, string>; tarefa: { rodando: boolean; erro: boolean; log: string } }
 interface Render { rodando: boolean; concluido: boolean; erro: boolean }
 
 const botao = "rounded-xl bg-destaque px-6 py-3 text-sm font-bold text-black hover:brightness-110 disabled:opacity-40";
@@ -97,6 +99,8 @@ function Resultado({ slug }: { slug: string }) {
   const [pedido, setPedido] = useState("");
   const [aviso, setAviso] = useState("");
   const [versao, setVersao] = useState(0);
+  const [assistindo, setAssistindo] = useState(false);
+  const [viuTudo, setViuTudo] = useState(false);
   const [pendente, iniciar] = useTransition();
 
   useEffect(() => {
@@ -108,6 +112,7 @@ function Resultado({ slug }: { slug: string }) {
         if (!vivo || !r.ok) return;
         const novo: Progresso = await r.json();
         setP(novo);
+        if (novo.tarefa.rodando && novo.etapas.previa !== "concluida") setAssistindo(true);
         const marcas = novo.tarefa.log.match(/PASSO: .+/g);
         if (marcas) setPasso(marcas[marcas.length - 1].slice(7));
         if (eraRodando && !novo.tarefa.rodando) setVersao((v) => v + 1);
@@ -117,7 +122,7 @@ function Resultado({ slug }: { slug: string }) {
       } catch {}
     };
     ler();
-    const t = setInterval(ler, 3000);
+    const t = setInterval(ler, 2000);
     return () => { vivo = false; clearInterval(t); };
   }, [slug]);
 
@@ -125,14 +130,9 @@ function Resultado({ slug }: { slug: string }) {
   if (!p) return <p className="text-sm text-zinc-500">Carregando…</p>;
   const pronto = !p.tarefa.rodando && p.etapas.previa === "concluida";
 
-  if (p.tarefa.rodando)
-    return (
-      <div className="rounded-2xl border border-borda bg-painel p-8 text-center">
-        <span className="inline-block size-8 animate-spin rounded-full border-4 border-destaque border-t-transparent" />
-        <p className="mt-4 text-base font-semibold">{passo}…</p>
-        <p className="mt-1 text-xs text-zinc-500">Leva alguns minutos. Pode deixar esta página aberta ou voltar depois.</p>
-      </div>
-    );
+  // quem acompanhou a edição vê o replay até o fim antes de ir para o vídeo pronto
+  if (p.tarefa.rodando || (assistindo && pronto && !viuTudo && p.aoVivo && "edicao" in p.aoVivo))
+    return <EdicaoAoVivo slug={slug} passo={passo} dados={p.aoVivo} pronto={pronto} aoTerminar={() => setViuTudo(true)} />;
 
   if (!pronto)
     return (

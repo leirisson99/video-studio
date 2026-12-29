@@ -307,7 +307,7 @@ program
     console.log(`Formato do vídeo: ${FORMATOS_DE_SAIDA[g.escolhido ?? "retrato"].rotulo}${g.escolhido ? " (escolha sua)" : " (padrão: você ainda não escolheu)"}`);
     console.log(`Sugestão ${g.origem === "claude" ? "do Claude" : "por regras"}: ${FORMATOS_DE_SAIDA[g.sugestao.formato].rotulo}. ${g.sugestao.motivo}`);
     if (g.sugestao.formato === "paisagem") for (const b of g.sugestao.blocos) console.log(`  - ${b.bloco}: ${ROTULO_LAYOUT[b.layout]}${b.motivo ? ` — ${b.motivo}` : ""}`);
-    console.log("  Os layouts lado a lado ainda estão sendo construídos: hoje, em paisagem, a câmera ocupa o quadro todo em todos os blocos.");
+    if (g.escolhido === "paisagem") console.log("  Em paisagem, cada bloco usa o layout acima (só câmera, dividido ou câmera pequena). Mude na interface (aba Formato) e rode `pnpm videos projeto` para aplicar.");
     if (!g.escolhido) console.log(`  Para usar: pnpm videos formato ${slug} --escolher aceitar  (ou retrato / paisagem)`);
   });
 
